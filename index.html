@@ -99,6 +99,8 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {acceleratedRaycast,computeBoundsTree} from 'three/addons/bvh.module.js';
+THREE.Mesh.prototype.raycast=acceleratedRaycast;THREE.BufferGeometry.prototype.computeBoundsTree=computeBoundsTree;
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -271,6 +273,12 @@ function capHoles(m){const g=m.geometry,P=g.attributes.position,N=g.attributes.n
  G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setIndex(idx);G.computeBoundingBox();G.computeBoundingSphere();
  g.dispose();m.geometry=G}
 
+// ---------- Hızlı tıklama: BVH arka planda kurulur ----------
+const BQ=[];let bRun=false;
+function bvhQueue(root){root.traverse(o=>{if(o.isMesh)BQ.push(o)});if(!bRun){bRun=true;setTimeout(bvhStep,50)}}
+function bvhStep(){const t=performance.now();while(BQ.length&&performance.now()-t<12){const o=BQ.shift();if(!o.geometry.boundsTree)try{o.geometry.computeBoundsTree()}catch(e){}}
+ if(BQ.length)setTimeout(bvhStep,0);else bRun=false}
+
 // ---------- Yükleme ----------
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
 const all=[]; // tüm mesh'ler
@@ -289,7 +297,7 @@ function loadLayer(l){
     o.userData.label=label(o);all.push(o);l.mats.add(o.material);
     if(l.id==='organ'){o.material.side=THREE.DoubleSide;if(CAP.test(o.userData.base))capHoles(o)}});
    if(l.id==='organ')buildOrgans();
-   body.add(g.scene);applyLayer(l);
+   body.add(g.scene);applyLayer(l);bvhQueue(g.scene);
    if(l.id==='iskelet')orient();
    if(l.id==='damar')setupHeart();
    if(l.id==='organ'||l.id==='kas')setupBreath();
@@ -373,7 +381,7 @@ const KB=[ // [desen, Türkçe, Latince] — ilk eşleşen kazanır
  [/flexor_digitorum_longus|extensor_digitorum_longus/,'Bacak kası (parmak)','Musculi cruris'],
  [/deltoid/,'Omuz kası (deltoid)','Musculus deltoideus'],[/biceps_brachii/,'Ön kol kası (biceps)','Musculus biceps brachii'],
  [/triceps/,'Arka kol kası (triceps)','Musculus triceps brachii'],[/brachialis|coracobrachialis|anconeus/,'Kol kası','Musculi brachii'],
- [/pollicis|digiti_minimi|lumbrical|interosse|palmar|thenar/,'El kası','Musculi manus'],
+ [/palmaris_longus/,'Önkol kası','Musculi antebrachii'],[/pollicis|digiti_minimi|lumbrical|interosse|palmar|thenar/,'El kası','Musculi manus'],
  [/carpi|digitorum|brachioradialis|pronator|supinator|indicis/,'Önkol kası','Musculi antebrachii'],
  [/intercostal|subcostal|levatores_costarum|transversus_thoracis/,'Kaburgalar arası kas','Musculi intercostales'],[/diaphragm/,'Diyafram','Diaphragma'],
  [/sternocleidomastoid|scalen|longus_colli|longus_capitis|platysma|hyoid|digastric|stylo|omohyoid|splenius|capitis|cervicis/,'Boyun kası','Musculi colli'],
@@ -396,8 +404,8 @@ function coarse(base,layer){const k=base.toLowerCase();let ek='';
   return {ad:ad+ek,la}}
  if(layer==='deri')return {ad:'Deri bölgesi',la:'Regio corporis'};
  return {ad:SYS[layer]||'Yapı',la:''}}
-function regionOf(o){const B=bodyBox(),H=B.max.y-B.min.y,cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2;
- const c=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());const t=(c.y-B.min.y)/H,x=(c.x-cx)/H,z=((c.z-cz)/H)*FRONT,ax=Math.abs(x);
+function regionOf(o,pt){const B=bodyBox(),H=B.max.y-B.min.y,cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2;
+ const c=pt?pt.clone():new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());const t=(c.y-B.min.y)/H,x=(c.x-cx)/H,z=((c.z-cz)/H)*FRONT,ax=Math.abs(x);
  let side=o.userData.side||(ax>0.012?(x*FRONT>0?'Sol':'Sağ'):'');let r;
  if(t>=0.885)r=z>0.015&&t<0.96?'Baş – yüz':'Baş – kafatası';
  else if(t>=0.835)r='Boyun';
@@ -487,10 +495,10 @@ function orient(){const f=n=>all.find(o=>o.userData.base===n);const st=f('Body_o
 // ---------- Seçim ----------
 const hl=new THREE.MeshStandardMaterial({color:0x43c2b0,emissive:0x1d6b60,roughness:.5});
 const hidden=[];let sel=null;
-function select(o){if(sel){sel.material=sel.userData.mat}sel=o;
+function select(o,pt){if(sel){sel.material=sel.userData.mat}sel=o;if(o)o.userData.pt=pt||null;
  if(!o){$('#inf').style.display='none';return}
  o.userData.mat=o.material;o.material=hl;showInfo(o)}
-function showInfo(o){const u=o.userData,t=trOf(u.base),cs=coarse(u.base,u.layer),rg=regionOf(o);
+function showInfo(o){const u=o.userData,t=trOf(u.base),cs=coarse(u.base,u.layer),rg=regionOf(o,u.pt);
  const k=u.base.toLowerCase();const h=HAREKET[k]||HAREKET[k+'_muscle']||HAREKET[k.replace(/_muscle$/,'')]||null;
  const orgAd=u.layer==='organ'&&u.org&&u.org!=='diger'?(ORG.find(g=>g[0]===u.org)||[])[1]:'';
  $('#inf').innerHTML=`<h2>${esc(SYS[u.layer]||'')}</h2><h3>${esc(u.layer==='deri'?'Deri – '+rg.r.toLowerCase():u.label)}</h3>
@@ -505,12 +513,12 @@ function showInfo(o){const u=o.userData,t=trOf(u.base),cs=coarse(u.base,u.layer)
 function focus(o){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
  const dir=cam.position.clone().sub(ctl.target);flyTo(c,dir,Math.max(s*2.2,25))}
 $('#reset').onclick=()=>{hidden.forEach(o=>o.visible=true);hidden.length=0;orgVis()};
-const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();ray.firstHitOnly=true;let down=null;
 cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);
  const objs=LAYERS.filter(l=>l.g&&l.g.visible&&l.op>=.6).map(l=>l.g);
- const hit=ray.intersectObjects(objs,true).find(h=>h.object.visible);select(hit?hit.object:null)});
+ const hit=ray.intersectObjects(objs,true).find(h=>h.object.visible);select(hit?hit.object:null,hit?hit.point:null)});
 
 // ---------- Arama ----------
 const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i');
