@@ -313,7 +313,7 @@ $('#boy').oninput=$('#kilo').oninput=()=>{scaleBody()};scaleBody();
 $('#layers').innerHTML=LAYERS.map(l=>`<div class="row"><input type="checkbox" id="c_${l.id}" ${l.on?'checked':''}><label for="c_${l.id}"><i style="background:${l.renk}"></i>${l.ad}${l.id==='organ'?'<button class="xp" id="xp_organ" aria-expanded="false" title="Organları göster">▸</button>':''}</label><input type="range" id="o_${l.id}" min="0" max="1" step="0.05" value="${l.op}" aria-label="${l.ad} saydamlık"></div>${l.id==='organ'?'<div class="sub" id="sub_organ" hidden></div>':''}`).join('');
 $('#xp_organ').onclick=e=>{e.preventDefault();const s=$('#sub_organ'),o=s.hidden;s.hidden=!o;e.target.textContent=o?'▾':'▸';e.target.setAttribute('aria-expanded',o)};
 LAYERS.forEach(l=>{
- $('#c_'+l.id).onchange=e=>{l.on=e.target.checked;if(l.on&&!l.g){$('#lt').textContent=l.ad+' yükleniyor…';loadLayer(l).then(()=>$('#lt').textContent='')}applyLayer(l)};
+ $('#c_'+l.id).onchange=e=>{l.on=e.target.checked;if(l.id==='organ')for(const k in OG){OG[k].on=l.on;const c=$('#og_'+k);if(c)c.checked=l.on}if(l.id==='organ')orgVis();if(l.on&&!l.g){$('#lt').textContent=l.ad+' yükleniyor…';loadLayer(l).then(()=>$('#lt').textContent='')}applyLayer(l)};
  $('#o_'+l.id).oninput=e=>{l.op=+e.target.value;applyLayer(l)};
 });
 // ---------- İç organ alt sekmeleri ----------
@@ -342,7 +342,10 @@ function buildOrgans(){const ms=all.filter(o=>o.userData.layer==='organ');
  ms.forEach(o=>{const k=orgOf(o);o.userData.org=k;(OG[k]=OG[k]||{on:true,list:[]}).list.push(o)});
  const rows=ORG.filter(g=>OG[g[0]]).map(g=>[g[0],g[1]]);if(OG.diger)rows.push(['diger','Diğer']);
  $('#sub_organ').innerHTML=rows.map(([k,ad])=>`<div class="orow"><input type="checkbox" id="og_${k}" checked><label for="og_${k}">${esc(ad)}</label><button data-iso="${k}">İncele</button></div>`).join('');
- rows.forEach(([k])=>{$('#og_'+k).onchange=e=>{OG[k].on=e.target.checked;orgVis()}});
+ rows.forEach(([k])=>{$('#og_'+k).onchange=e=>{OG[k].on=e.target.checked;const lo=L.organ;
+  if(e.target.checked&&!lo.on){lo.on=true;$('#c_organ').checked=true;applyLayer(lo)}
+  if(!Object.values(OG).some(x=>x.on)&&lo.on){lo.on=false;$('#c_organ').checked=false;applyLayer(lo)}
+  orgVis()}});
  document.querySelectorAll('[data-iso]').forEach(b=>b.onclick=()=>isolate(b.dataset.iso))}
 function orgVis(){for(const k in OG)for(const o of OG[k].list)o.visible=(iso?iso===k:OG[k].on)&&!hidden.includes(o)}
 function isolate(k){iso=k;const g=ORG.find(x=>x[0]===k);
