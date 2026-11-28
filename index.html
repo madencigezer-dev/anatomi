@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c1214">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>3B Anatomi – Turgay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: klinik, sakin, atlas gibi
+   IDEA: kadavrasız anatomi masası — ışıklı negatoskop önünde model
+   PICTURE: ekranın tamamı 3B beden, paneller kenarda yüzer
+   COLOUR and TYPE: koyu petrol zemin, tek turkuaz vurgu; IBM Plex Sans
+   LAYOUT: sol katman paneli, üst arama + görünüm, sağ bilgi kartı; mobilde çekmece */
+:root{color-scheme:dark;--bg:#0c1214;--pn:rgba(20,28,31,.92);--ln:#26353a;--ink:#e6eeee;--mut:#8fa3a6;--ac:#43c2b0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;display:block;touch-action:none}
+.pn{position:fixed;background:var(--pn);border:1px solid var(--ln);border-radius:12px;backdrop-filter:blur(6px)}
+#top{top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px}
+#top h1{font-size:16px;font-weight:600;margin:0 8px 0 2px;white-space:nowrap}
+#q{flex:1 1 200px;font:inherit;font-size:16px;background:#0f1719;color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;min-height:40px}
+button{font:inherit;font-size:14px;background:#1c272a;color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:7px 11px;min-height:38px;cursor:pointer}
+button:hover{border-color:var(--ac)}button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.on{background:var(--ac);color:#062420;border-color:var(--ac)}
+#res{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(520px,94vw);max-height:50vh;overflow:auto;padding:4px;display:none;z-index:5}
+#res div{padding:8px 10px;border-radius:6px;cursor:pointer}#res div:hover{background:#22312f}
+#res small{color:var(--mut);margin-left:6px}
+#lay{top:76px;left:12px;width:250px;padding:12px;max-height:calc(100% - 150px);overflow:auto}
+#lay h2,#inf h2,#anim h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.row{display:grid;grid-template-columns:22px 1fr 70px;align-items:center;gap:6px;margin:5px 0}
+.row label{cursor:pointer}.row i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.row .st{grid-column:2/4;color:var(--mut);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--ac)}input[type=checkbox]{width:18px;height:18px;accent-color:var(--ac)}
+.meas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.meas label{font-size:13px;color:var(--mut)}.meas input{width:100%;font:inherit;font-size:16px;background:#0f1719;color:var(--ink);border:1px solid var(--ln);border-radius:6px;padding:5px 7px}
+#hint{font-size:13px;color:var(--mut);margin-top:6px}
+#inf{top:76px;right:12px;width:300px;padding:14px;display:none;max-height:calc(100% - 150px);overflow:auto}
+#inf h3{margin:0 0 2px;font-size:20px;line-height:1.15}
+#inf .la{color:var(--ac);font-size:14px;margin-bottom:8px;overflow-wrap:anywhere}
+#inf p{margin:6px 0}#inf .tag{display:inline-block;background:#1c2a2a;border:1px solid var(--ln);border-radius:20px;padding:2px 9px;font-size:13px;margin:2px 3px 2px 0}
+#inf .bt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#anim{left:12px;bottom:12px;width:250px;padding:12px}
+#anim .row{grid-template-columns:22px 1fr 90px}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:var(--mut)}
+#load b{display:block;width:220px;height:4px;background:#1c272a;border-radius:2px;margin:10px auto 0;overflow:hidden}#load b i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+#cr{position:fixed;right:12px;bottom:10px;font-size:13px;color:var(--mut)}#cr a{color:var(--mut)}
+#tgl{display:none}
+@media(max-width:700px){
+ #top h1{display:none}#tgl{display:inline-block}
+ #lay,#anim{display:none;left:8px;right:8px;width:auto}#lay.op{display:block;top:auto;bottom:150px;max-height:45vh}#anim.op{display:block}
+ #inf{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:45vh}#cr{display:none}
+}
+@media(prefers-reduced-motion:reduce){#load b i{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" class="pn">
+ <h1>3B Anatomi</h1>
+ <button id="tgl">Katmanlar</button>
+ <input id="q" placeholder="Ara: biceps, karaciğer, femur…" autocomplete="off">
+ <button data-v="on">Ön</button><button data-v="arka">Arka</button><button data-v="sol">Sol</button><button data-v="sag">Sağ</button><button data-v="ust">Üst</button><button data-v="tum">Tümü</button>
+</div>
+<div id="res" class="pn"></div>
+<div id="lay" class="pn">
+ <h2>Katmanlar · saydamlık</h2>
+ <div id="layers"></div>
+ <h2 style="margin-top:14px">Vücut ölçüsü</h2>
+ <div class="meas"><label>Boy (cm)<input id="boy" type="number" value="188" min="140" max="220"></label><label>Kilo (kg)<input id="kilo" type="number" value="82" min="40" max="160"></label></div>
+ <div id="hint">Kilo yalnızca genişliği yaklaşık değiştirir.</div>
+ <button id="reset" style="margin-top:10px;width:100%">Gizlenenleri geri getir</button>
+</div>
+<div id="anim" class="pn">
+ <h2>İşleyiş</h2>
+ <div class="row"><input type="checkbox" id="kalp" checked><label for="kalp">Kalp atışı</label><input type="range" id="bpm" min="40" max="180" value="70"></div>
+ <div class="row"><span></span><span class="st" id="bpmv">70 atım/dk</span></div>
+ <div class="row"><input type="checkbox" id="nefes" checked><label for="nefes">Nefes</label><input type="range" id="rpm" min="6" max="40" value="14"></div>
+ <div class="row"><span></span><span class="st" id="rpmv">14 nefes/dk</span></div>
+</div>
+<div id="inf" class="pn"></div>
+<div id="load">Model yükleniyor…<b><i id="bar"></i></b><div id="lt" style="margin-top:6px;font-size:13px"></div></div>
+<div id="cr">Modeller: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a> · CC BY-SA 4.0</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MODEL_H=174.3; // deri dahil model boyu (cm)
+
+// ---------- Katmanlar ----------
+const LAYERS=[
+ {id:'deri',ad:'Deri',renk:'#dcae8f',on:false,op:.35},
+ {id:'kas',ad:'Kaslar',renk:'#b8332e',on:true,op:1},
+ {id:'iskelet',ad:'İskelet',renk:'#ede3cc',on:true,op:1},
+ {id:'organ',ad:'İç organlar',renk:'#d18080',on:true,op:1},
+ {id:'damar',ad:'Kalp ve damarlar',renk:'#d91f1f',on:true,op:1},
+ {id:'sinir',ad:'Beyin ve sinirler',renk:'#f5d55a',on:false,op:1},
+ {id:'eklem',ad:'Eklem ve bağlar',renk:'#cdd8e0',on:false,op:1},
+ {id:'tutunma',ad:'Kas tutunma yerleri',renk:'#3a59e6',on:false,op:1},
+];
+const L={};LAYERS.forEach(l=>L[l.id]=l);
+
+// ---------- Türkçe sözlük: [desen, Türkçe ad, açıklama] ----------
+const TR=[
+ [/^femur$/,'Uyluk kemiği (femur)','Vücudun en uzun ve en güçlü kemiği; kalça ile diz arasında yükü taşır.'],
+ [/^tibia$/,'Kaval kemiği (tibia)','Bacağın ön-iç taşıyıcı kemiği; vücut ağırlığını dizden ayak bileğine aktarır.'],
+ [/^fibula$/,'Kamış kemiği (fibula)','Bacağın dış ince kemiği; yükten çok kas tutunması ve ayak bileği dengesi için.'],
+ [/^patella$/,'Diz kapağı (patella)','Quadriceps kirişinin içindeki kemik; diz açılırken kaldıraç kolunu uzatır.'],
+ [/^humerus$/,'Pazu kemiği (humerus)','Kolun üst kemiği; omuz ve dirsek eklemlerini oluşturur.'],
+ [/^radius$/,'Döner kemik (radius)','Önkolun başparmak tarafındaki kemiği; avucu çevirmede ulna etrafında döner.'],
+ [/^ulna$/,'Dirsek kemiği (ulna)','Önkolun serçe parmak tarafındaki kemiği; dirseğin menteşesini yapar.'],
+ [/^scapula$/,'Kürek kemiği (scapula)','Kolu gövdeye bağlayan yassı kemik; 17 kasa tutunma yeri verir.'],
+ [/^clavicle$/,'Köprücük kemiği (clavicula)','Kolu göğüs kemiğine bağlayan tek kemik payanda.'],
+ [/^hip_bone$/,'Kalça kemiği (os coxae)','İlium, iskium ve pubisin kaynaşmasıyla oluşur; pelvisin ön ve yan duvarlarını yapar.'],
+ [/^sacrum$/,'Sağrı kemiği (sacrum)','Beş omurun kaynaşmasıyla oluşur; omurgayı leğene bağlar.'],
+ [/^vertebra_c(\d+)$/,'Boyun omuru C$1','7 boyun omuru başı taşır ve omurganın en geniş hareket açıklığını sağlar.'],
+ [/^vertebra_t(\d+)$/,'Sırt omuru T$1','12 sırt omuru kaburgalarla eklem yapar; göğüs kafesinin arka duvarını oluşturur.'],
+ [/^vertebra_l(\d+)$/,'Bel omuru L$1','5 bel omuru en büyük hareketli omurlardır; gövde yükünün çoğunu taşır.'],
+ [/^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)_rib$/,'$1 kaburga','12 çift kaburga göğüs kafesini oluşturur; kalp ve akciğerleri korur, nefeste hareket eder.'],
+ [/^costal_cartilage/,'Kaburga kıkırdağı','İlk 10 çift kaburgayı doğrudan veya dolaylı olarak göğüs kemiğine bağlayan hyalin kıkırdak; nefeste göğüs kafesinin genişlemesine izin verir. 11. ve 12. çift yüzen kaburgadır.'],
+ [/sternum$/,'Göğüs kemiği (sternum)','Göğüs kafesinin ön ortasındaki yassı kemik.'],
+ [/^mandible$/,'Alt çene kemiği (mandibula)','Kafatasının tek hareketli kemiği; çiğneme ve konuşma.'],
+ [/^frontal_bone$/,'Alın kemiği (os frontale)','Alnı ve göz çukurlarının tavanını oluşturur.'],
+ [/^parietal_bone$/,'Yan kafa kemiği (os parietale)','Kafatası tavanının yanlarını oluşturur.'],
+ [/^occipital_bone$/,'Art kafa kemiği (os occipitale)','Kafatası tabanının arkası; omuriliğin geçtiği büyük delik burada.'],
+ [/^temporal_bone$/,'Şakak kemiği (os temporale)','Orta ve iç kulağı barındırır; alt çene eklemi buna oturur.'],
+ [/deltoid/,'Deltoid kası','Omzu saran üç bölümlü kas; kolu öne, yana ve arkaya kaldırır.'],
+ [/biceps_brachii/,'Pazı kası (biceps brachii)','Dirseği büker ve avucu yukarı çevirir; iki başlıdır.'],
+ [/triceps_brachii/,'Arka kol kası (triceps brachii)','Dirseği açar; kolun arka kas kütlesinin çoğu.'],
+ [/brachialis/,'Brakiyalis kası','Biceps altında, dirseğin asıl bükücüsü.'],
+ [/pectoralis_major/,'Büyük göğüs kası (pectoralis major)','Kolu öne ve içe çeker; bench press ve şınavın ana kası.'],
+ [/pectoralis_minor/,'Küçük göğüs kası (pectoralis minor)','Kürek kemiğini öne-aşağı çeker.'],
+ [/latissimus_dorsi/,'Geniş sırt kası (latissimus dorsi)','Kolu aşağı ve arkaya çeker; barfiks ve çekiş hareketlerinin ana kası.'],
+ [/trapezius/,'Trapez kası','Kürek kemiğini kaldırır, aşağı indirir, geriye toplar ve döndürür; üç bölümlüdür.'],
+ [/rhomboid/,'Romboid kası','Kürek kemiklerini omurgaya doğru toplar.'],
+ [/serratus_anterior/,'Ön testere kası (serratus anterior)','Kürek kemiğini göğüs kafesine yapıştırır ve öne iter.'],
+ [/rectus_abdominis/,'Düz karın kası (rectus abdominis)','Gövdeyi öne büker; "six-pack" görünümü.'],
+ [/external_abdominal_oblique|external_oblique/,'Dış oblik karın kası','Gövdeyi döndürür ve yana büker.'],
+ [/internal_abdominal_oblique|internal_oblique/,'İç oblik karın kası','Dış obliğin altında; gövde dönüşü ve karın basıncı.'],
+ [/transversus_abdominis/,'Enine karın kası','Karnı korse gibi sarar; gövde stabilitesi.'],
+ [/erector_spinae|longissimus|iliocostalis|spinalis/,'Omurga dikleştirici kas grubu','Omurgayı dikleştirir ve geriye büker; deadlift\'te gövdeyi sabit tutar.'],
+ [/gluteus_maximus/,'Büyük kalça kası (gluteus maximus)','Kalçayı açar (extension); squat ve koşunun güç kaynağı.'],
+ [/gluteus_medius/,'Orta kalça kası (gluteus medius)','Bacağı yana açar; tek ayakta pelvisi dengede tutar.'],
+ [/gluteus_minimus/,'Küçük kalça kası (gluteus minimus)','Gluteus medius\'un altında, kalça abdüksiyonu ve iç rotasyonu.'],
+ [/rectus_femoris/,'Düz uyluk kası (rectus femoris)','Quadriceps\'in kalçayı da büken tek başı; dizi açar.'],
+ [/vastus_lateralis/,'Dış geniş kas (vastus lateralis)','Quadriceps\'in en büyük başı; dizi açar.'],
+ [/vastus_medialis/,'İç geniş kas (vastus medialis)','Quadriceps\'in iç başı; dizin son açılma derecelerinde etkin.'],
+ [/vastus_intermedius/,'Ara geniş kas (vastus intermedius)','Rectus femoris altındaki quadriceps başı; dizi açar.'],
+ [/biceps_femoris/,'Arka uyluk iki başlı kası (biceps femoris)','Hamstring grubunun dış kası; dizi büker, uzun başıyla kalçayı açar (kısa baş kalçadan geçmez).'],
+ [/semitendinosus/,'Yarı kirişli kas (semitendinosus)','Hamstring grubunun iç kası; dizi büker, kalçayı açar.'],
+ [/semimembranosus/,'Yarı zarlı kas (semimembranosus)','Hamstring grubunun derin iç kası.'],
+ [/adductor/,'Yaklaştırıcı kas (adduktor)','Adduktor grubunun bir kası (longus, brevis, magnus…); uyluğu vücudun orta hattına yaklaştırır.'],
+ [/sartorius/,'Terzi kası (sartorius)','Vücudun en uzun kası; kalçayı büker, dışa döndürür, dizi büker.'],
+ [/gastrocnemius/,'İkiz baldır kası (gastrocnemius)','Ayak ucuna kalkmayı sağlar ve dizi büker.'],
+ [/soleus/,'Dil balığı kası (soleus)','Gastrocnemius altında; duruş ve yürüyüşte ayak bileğini destekler, ayağı aşağı iter.'],
+ [/tibialis_anterior/,'Ön kaval kası (tibialis anterior)','Ayağı yukarı kaldırır (dorsifleksiyon).'],
+ [/sternocleidomastoid/,'Sternokleidomastoid kas (SKM)','Başı döndürür, yana eğer ve boynu öne büker.'],
+ [/masseter/,'Masseter kası (ana çiğneme kası)','Çeneyi kapatan ve en yüksek ısırma kuvvetini üreten çiğneme kası.'],
+ [/^diaphragm/,'Diyafram','Ana solunum kası; kasılınca aşağı iner, akciğerlere hava dolar.'],
+ [/^liver$/,'Karaciğer','En büyük iç organ; safra üretir, besinleri işler, zehirleri temizler.'],
+ [/^stomach$/,'Mide','Besini asit ve enzimlerle sindirir; dolu iken 1-1,5 litre alır.'],
+ [/^gallbladder$/,'Safra kesesi','Karaciğerin ürettiği safrayı depolar, yoğunlaştırır ve yağlı yemeklerde onikiparmak bağırsağına boşaltır.'],
+ [/^pancreas$/,'Pankreas','Sindirim enzimleri ile insülin ve glukagon gibi hormonları üretir.'],
+ [/^kidney$/,'Böbrek','Kanı süzer, idrar üretir, tansiyonu ve su dengesini ayarlar.'],
+ [/^urinary_bladder$/,'İdrar kesesi','İdrarı depolar.'],
+ [/^duodenum$/,'Onikiparmak bağırsağı','İnce bağırsağın ilk bölümü; safra ve pankreas salgısı buraya dökülür.'],
+ [/^jejunum$/,'Boş bağırsak (jejunum)','İnce bağırsağın orta bölümü; emilimin çoğu burada.'],
+ [/^ileum$/,'Kıvrım bağırsak (ileum)','İnce bağırsağın son bölümü; B12 ve safra tuzları emilir.'],
+ [/colon$|^caecum$|^cecum$/,'Kalın bağırsak','Su ve tuz emer, dışkıyı oluşturur.'],
+ [/^rectum$/,'Rektum','Kalın bağırsağın son bölümü.'],
+ [/esophagus|oesophagus/,'Yemek borusu','Lokmayı yutaktan mideye taşır.'],
+ [/^trachea$/,'Soluk borusu (trakea)','Havayı gırtlaktan bronşlara iletir.'],
+ [/lobe_of_(right|left)_lung$/,'Akciğer lobu','Sağ akciğer 3, sol akciğer 2 lobludur; gaz alışverişi alveollerde olur.'],
+ [/bronch/,'Bronş','Havayı akciğer loblarına ve segmentlerine dağıtan hava yolu.'],
+ [/^spleen$/,'Dalak','Yaşlı kan hücrelerini ayıklar, bağışıklığa katılır.'],
+ [/thyroid_gland/,'Tiroit bezi','Metabolizma hızını ayarlayan hormonları üretir.'],
+ [/^left_ventricle$/,'Sol karıncık','Kanı aort ile bütün vücuda pompalar; kalbin en kalın duvarlı odası.'],
+ [/^right_ventricle$/,'Sağ karıncık','Kanı akciğerlere pompalar.'],
+ [/^left_atrium$/,'Sol kulakçık','Akciğerlerden gelen oksijence zengin kanı toplar.'],
+ [/^right_atrium$/,'Sağ kulakçık','Vücuttan dönen oksijence fakir kanı toplar; kalp ritmini başlatan sinoatriyal düğüm burada.'],
+ [/papillary_muscle/,'Papiller kas','Mitral ve triküspit kapakçıkların kasılma sırasında ters dönmesini önleyen kas çıkıntısı.'],
+ [/aort/,'Aort','Vücudun en büyük atardamarı; sol karıncıktan çıkar.'],
+ [/pulmonary_trunk/,'Akciğer atardamarı gövdesi','Sağ karıncıktan akciğerlere oksijence fakir kan taşır.'],
+ [/superior_vena_cava/,'Üst ana toplardamar (vena cava superior)','Baş, boyun ve kollardan dönen oksijence fakir kanı sağ kulakçığa getirir.'],
+ [/inferior_vena_cava/,'Alt ana toplardamar (vena cava inferior)','Gövde ve bacaklardan dönen oksijence fakir kanı sağ kulakçığa getirir.'],
+ [/vena_cava/,'Ana toplardamar (vena cava)','Vücuttan dönen oksijence fakir kanı sağ kulakçığa getirir.'],
+ [/coronary/,'Koroner damar','Koroner atardamarlar kalp kasını besler; koroner toplardamarlar kullanılmış kanı toplar.'],
+ [/^(?!.*(arter|vein|nerve|branch|sinus)).*(telencephalon|gyrus|cerebr(al|um))/,'Beyin (uç beyin)','Düşünme, algı ve istemli hareketin merkezi.'],
+ [/^(?!.*(arter|vein|nerve|branch|peduncle)).*(cerebell|lobule)/,'Beyincik','Denge, koordinasyon ve hareketlerin ince ayarı.'],
+ [/medulla_oblongata/,'Omurilik soğanı','Solunum ve kalp atışını yöneten merkezler burada.'],
+ [/spinal_cord/,'Omurilik','Beyin ile vücut arasındaki ana sinir yolu.'],
+ [/sciatic/,'Siyatik sinir','Vücudun en kalın siniri; uyluğun arkasını, diz altı bacağın tamamını ve ayağı yönetir.'],
+ [/vagus/,'Vagus siniri (X)','Kalp, akciğer ve sindirim organlarını yöneten kafa siniri.'],
+ [/optic_nerve/,'Görme siniri (II)','Gözden beyne görüntü iletir.'],
+ [/ulnar_nerve/,'Ulnar sinir','Dirseğin iç çıkıntısına (humerus medial epikondili) çarpınca uyuşan sinir; elin serçe tarafını ve el içi kasların çoğunu yönetir.'],
+ [/median_nerve/,'Median sinir','Elin başparmak tarafı; karpal tünelden geçer.'],
+ [/meniscus/,'Menisküs','Dizde femur ile tibia arasındaki yastık kıkırdak.'],
+ [/cruciate_ligament/,'Çapraz bağ','Dizde ön ve arka iki çapraz bağ var; kaval kemiğinin uyluk kemiğine göre öne-arkaya kaymasını önler, dönme dengesi sağlar.'],
+ [/arter/,'','Atardamar: kalpten dokulara oksijenli kan taşır.'],
+ [/vein/,'','Toplardamar: dokulardan kalbe kan döndürür.'],
+ [/nerve/,'','Sinir: beyin/omurilik ile dokular arasında sinyal taşır.'],
+ [/ligament/,'','Bağ: kemiği kemiğe bağlar, eklemi sabitler.'],
+];
+const HAR={'Flexion':'Fleksiyon (bükme)','Extension':'Ekstansiyon (açma)','Abduction':'Abdüksiyon (uzaklaştırma)','Adduction':'Addüksiyon (yaklaştırma)','Internal rotation':'İç rotasyon','External rotation':'Dış rotasyon','Flexion fingers':'Parmak bükme','Extension fingers':'Parmak açma','Flexion hand/foot':'El/ayak bükme','Extension hand/foot':'El/ayak açma','Extension hand':'El açma','Levator':'Kaldırıcı','Depressor':'İndirici','Diaphragm':'Solunum','Mastication':'Çiğneme','Orbicular/Constrictor':'Büzücü','Biarticular':'Çift eklemli','Superficial':'Yüzeysel','Ligament':'Bağ'};
+const RN={iskelet:'İskelet',kas:'Kas',organ:'İç organ',damar:'Kalp-damar',sinir:'Sinir sistemi',eklem:'Eklem/bağ',deri:'Deri',tutunma:'Kas tutunma yeri'};
+let HAREKET={};fetch('hareket.json').then(r=>r.json()).then(j=>HAREKET=j).catch(()=>{});
+
+// ---------- Sahne ----------
+const cv=$('#c');
+const ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0c1214);
+const cam=new THREE.PerspectiveCamera(35,1,1,5000);
+const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;
+scene.add(new THREE.HemisphereLight(0xffffff,0x2a3a3c,1.6));
+const dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.set(150,300,250);scene.add(dl);
+const dl2=new THREE.DirectionalLight(0x9fd8ff,.6);dl2.position.set(-200,100,-250);scene.add(dl2);
+const body=new THREE.Group();scene.add(body);
+let FRONT=1; // ön yüz +z mi -z mi, iskelet yüklenince belirlenir
+function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+// ---------- Yükleme ----------
+const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
+const all=[]; // tüm mesh'ler
+const URLS={};LAYERS.forEach(l=>URLS[l.id]='m/'+l.id+'.glb');
+function sideOf(n,names){const b=n.slice(0,-1),c=n.at(-1);if((c==='r'||c==='l')&&names.has(b+(c==='r'?'l':'r')))return [b,c==='r'?'Sağ':'Sol'];return [n,'']}
+function loadLayer(l){
+ if(l.p)return l.p;
+ l.p=new Promise(res=>{
+  loader.load(URLS[l.id],g=>{
+   l.g=g.scene;l.mats=new Set();const names=new Set();
+   g.scene.traverse(o=>{if(o.isMesh)names.add(o.userData.name||o.name)});
+   g.scene.traverse(o=>{if(!o.isMesh)return;
+    const raw=o.userData.name||o.name;const [b,side]=sideOf(raw,names);
+    o.userData.base=b.replace(/^\(|\)$/g,'');o.userData.side=side;o.userData.layer=l.id;
+    o.userData.label=label(o);all.push(o);l.mats.add(o.material)});
+   body.add(g.scene);applyLayer(l);
+   if(l.id==='iskelet')orient();
+   if(l.id==='damar')setupHeart();
+   if(l.id==='organ'||l.id==='kas')setupBreath();
+   res();
+  },e=>{if(e.total&&l.prog)l.prog(e.loaded/e.total)},()=>{$('#lt').textContent=l.ad+' yüklenemedi';res()});
+ });return l.p;
+}
+const ORD={first:'1.',second:'2.',third:'3.',fourth:'4.',fifth:'5.',sixth:'6.',seventh:'7.',eighth:'8.',ninth:'9.',tenth:'10.',eleventh:'11.',twelfth:'12.'};
+function trOf(base){const k=base.toLowerCase();for(const [re,ad,ac] of TR){const m=k.match(re);if(m)return {ad:!ad?null:ad.replace('$1',m[1]?(ORD[m[1]]||m[1].toUpperCase()):''),ac}}return null}
+function pretty(b){return b.replace(/_/g,' ').replace(/\s+/g,' ').trim()}
+function label(o){const t=trOf(o.userData.base);return (t&&t.ad?t.ad:pretty(o.userData.base))+(o.userData.side?' ('+o.userData.side.toLowerCase()+')':'')}
+function applyLayer(l){if(!l.g)return;l.g.visible=l.on&&l.op>0.01;
+ for(const m of l.mats){m.transparent=l.op<.99;m.opacity=l.op;m.depthWrite=l.op>=.99;m.needsUpdate=true}}
+
+// ---------- Ölçek ----------
+function scaleBody(){const boy=+$('#boy').value||188,kg=+$('#kilo').value||82;
+ const s=boy/MODEL_H;const w=Math.sqrt((kg/((boy/100)**2))/(82/1.88**2));
+ body.scale.set(s*w,s,s*w)}
+$('#boy').oninput=$('#kilo').oninput=()=>{scaleBody()};scaleBody();
+
+// ---------- Katman paneli ----------
+$('#layers').innerHTML=LAYERS.map(l=>`<div class="row"><input type="checkbox" id="c_${l.id}" ${l.on?'checked':''}><label for="c_${l.id}"><i style="background:${l.renk}"></i>${l.ad}</label><input type="range" id="o_${l.id}" min="0" max="1" step="0.05" value="${l.op}" aria-label="${l.ad} saydamlık"></div>`).join('');
+LAYERS.forEach(l=>{
+ $('#c_'+l.id).onchange=e=>{l.on=e.target.checked;if(l.on&&!l.g){$('#lt').textContent=l.ad+' yükleniyor…';loadLayer(l).then(()=>$('#lt').textContent='')}applyLayer(l)};
+ $('#o_'+l.id).oninput=e=>{l.op=+e.target.value;applyLayer(l)};
+});
+$('#tgl').onclick=()=>{$('#lay').classList.toggle('op');$('#anim').classList.toggle('op')};
+
+// ---------- Kamera ----------
+let tween=null;
+function flyTo(target,dir,dist){const from={p:cam.position.clone(),t:ctl.target.clone()};const to={t:target.clone(),p:target.clone().add(dir.clone().normalize().multiplyScalar(dist))};tween={from,to,t0:performance.now()}}
+function bodyBox(){return new THREE.Box3().setFromObject(body)}
+function view(v){const b=bodyBox(),c=b.getCenter(new THREE.Vector3()),h=b.max.y-b.min.y;
+ const D={on:[0,0,FRONT],arka:[0,0,-FRONT],sol:[FRONT,0,0],sag:[-FRONT,0,0],ust:[0,1,.001*FRONT],tum:[.5*FRONT,.15,FRONT]}[v];
+ flyTo(c,new THREE.Vector3(...D),h*1.9)}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
+function orient(){const f=n=>all.find(o=>o.userData.base===n);const st=f('Body_of_sternum'),t5=f('Vertebra_T5');
+ if(st&&t5){const a=new THREE.Box3().setFromObject(st).getCenter(new THREE.Vector3()),b=new THREE.Box3().setFromObject(t5).getCenter(new THREE.Vector3());FRONT=a.z>=b.z?1:-1}}
+
+// ---------- Seçim ----------
+const hl=new THREE.MeshStandardMaterial({color:0x43c2b0,emissive:0x1d6b60,roughness:.5});
+const hidden=[];let sel=null;
+function select(o){if(sel){sel.material=sel.userData.mat}sel=o;
+ if(!o){$('#inf').style.display='none';return}
+ o.userData.mat=o.material;o.material=hl;showInfo(o)}
+function showInfo(o){const u=o.userData,t=trOf(u.base);
+ const k=u.base.toLowerCase();const h=HAREKET[k]||HAREKET[k+'_muscle']||HAREKET[k.replace(/_muscle$/,'')]||null;
+ $('#inf').innerHTML=`<h2>${esc(RN[u.layer]||'')}</h2><h3>${esc(u.label)}</h3><div class="la">${esc(pretty(u.base))}${u.side?' · '+esc(u.side):''}</div>
+ ${t?`<p>${esc(t.ac)}</p>`:`<p style="color:var(--mut)">Bu yapı için henüz Türkçe açıklama yok.</p>`}
+ ${h?`<p style="margin-top:10px;color:var(--mut);font-size:13px">Temel işlev (model verisi):</p>${h.map(x=>`<span class="tag">${esc(HAR[x]||x)}</span>`).join('')}`:''}
+ <div class="bt"><button id="b_f">Odakla</button><button id="b_h">Gizle</button><button id="b_x">Kapat</button></div>`;
+ $('#inf').style.display='block';
+ $('#b_f').onclick=()=>focus(o);$('#b_h').onclick=()=>{o.visible=false;hidden.push(o);select(null)};$('#b_x').onclick=()=>select(null)}
+function focus(o){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
+ const dir=cam.position.clone().sub(ctl.target);flyTo(c,dir,Math.max(s*2.2,25))}
+$('#reset').onclick=()=>{hidden.forEach(o=>o.visible=true);hidden.length=0};
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+ mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);
+ const objs=LAYERS.filter(l=>l.g&&l.g.visible&&l.op>=.6).map(l=>l.g);
+ const hit=ray.intersectObjects(objs,true).find(h=>h.object.visible);select(hit?hit.object:null)});
+
+// ---------- Arama ----------
+const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i');
+$('#q').oninput=()=>{const q=norm($('#q').value.trim());const r=$('#res');
+ if(q.length<2){r.style.display='none';return}
+ const hits=all.filter(o=>norm(o.userData.label+' '+pretty(o.userData.base)).includes(q)).slice(0,14);
+ r.innerHTML=hits.length?hits.map((o,i)=>`<div data-i="${all.indexOf(o)}">${esc(o.userData.label)}<small>${esc(RN[o.userData.layer])}</small></div>`).join(''):'<div style="color:var(--mut)">Yüklü katmanlarda bulunamadı</div>';
+ r.style.display='block';
+ r.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{const o=all[+d.dataset.i];const l=L[o.userData.layer];
+  if(!l.on){l.on=true;$('#c_'+l.id).checked=true;applyLayer(l)}o.visible=true;select(o);focus(o);r.style.display='none'})};
+$('#q').onkeydown=e=>{if(e.key==='Escape'){$('#res').style.display='none'}};
+
+// ---------- Kalp ve nefes ----------
+let heart=null,lungs=null,dia=null;
+function pivotFor(list,parent){if(!list.length)return null;const b=new THREE.Box3();list.forEach(o=>b.expandByObject(o));
+ const p=new THREE.Group();parent.add(p);p.position.copy(parent.worldToLocal(b.getCenter(new THREE.Vector3())));p.updateMatrixWorld(true);list.forEach(o=>p.attach(o));return p}
+function setupHeart(){body.updateMatrixWorld(true);const re=/ventricle|atrium|papillary|leaflet|valve|auricle|coronary|cardiac_vein|septum|trabecul|chordae|apex_of_heart/i;
+ heart=pivotFor(all.filter(o=>o.userData.layer==='damar'&&re.test(o.userData.base)),L.damar.g)}
+function setupBreath(){body.updateMatrixWorld(true);
+ if(!lungs&&L.organ.g)lungs=pivotFor(all.filter(o=>o.userData.layer==='organ'&&/lung|bronch/i.test(o.userData.base)),L.organ.g);
+ if(!dia&&L.kas.g){const d=all.find(o=>o.userData.layer==='kas'&&/^diaphragm$/i.test(o.userData.base));if(d)dia={o:d,y:d.position.y}}}
+$('#bpm').oninput=e=>$('#bpmv').textContent=e.target.value+' atım/dk';
+$('#rpm').oninput=e=>$('#rpmv').textContent=e.target.value+' nefes/dk';
+const clock=new THREE.Clock();let hp=0,bp=0;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.1);
+ if(tween){const k=Math.min((performance.now()-tween.t0)/700,1),e=k<.5?2*k*k:1-(-2*k+2)**2/2;
+  cam.position.lerpVectors(tween.from.p,tween.to.p,e);ctl.target.lerpVectors(tween.from.t,tween.to.t,e);if(k>=1)tween=null}
+ if(heart){if($('#kalp').checked){hp=(hp+dt*$('#bpm').value/60)%1;const s=1+.06*Math.exp(-((hp-.12)**2)/.004)+.03*Math.exp(-((hp-.32)**2)/.006);heart.scale.setScalar(s)}else heart.scale.setScalar(1)}
+ const br=$('#nefes').checked;if(br)bp=(bp+dt*$('#rpm').value/60)%1;const b=br?(1-Math.cos(bp*2*Math.PI))/2:0;
+ if(lungs)lungs.scale.set(1+.035*b,1+.02*b,1+.05*b);if(dia)dia.o.position.y=dia.y-2.2*b;
+ ctl.update();ren.render(scene,cam)}
+animate();
+
+// ---------- Başlat ----------
+cam.position.set(0,100,420);ctl.target.set(0,100,0);
+const first=LAYERS.filter(l=>l.on);let done=0;const pr={};
+first.forEach(l=>l.prog=f=>{pr[l.id]=f;$('#bar').style.width=(Object.values(pr).reduce((a,b)=>a+b,0)/first.length*100)+'%'});
+Promise.all(first.map(l=>loadLayer(l).then(()=>{done++;$('#lt').textContent=done+' / '+first.length+' katman'}))).then(()=>{
+ $('#load').style.display='none';view('tum')});
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body>
+</html>

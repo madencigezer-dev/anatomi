@@ -1,0 +1,8 @@
+3B Anatomi - GitHub Pages kurulumu
+1. github.com/new -> Repository name: anatomi -> Public -> Create repository
+2. "uploading an existing file" bağlantısına tıkla
+3. Bu klasörün İÇİNDEKİ her şeyi (index.html, lib, m, ... ) sürükle bırak -> Commit changes
+4. Settings -> Pages -> Branch: main, klasör: / (root) -> Save
+5. 1-2 dakika sonra: https://madencigezer-dev.github.io/anatomi
+6. Edge/Chrome'da adres çubuğundaki "Uygulamayı yükle" simgesi -> masaüstü programı olur
+Modeller: Z-Anatomy (CC BY-SA 4.0) - https://www.z-anatomy.com
