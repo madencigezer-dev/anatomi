@@ -232,7 +232,7 @@ const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08
 scene.add(new THREE.HemisphereLight(0xffffff,0x2a3a3c,1.6));
 const dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.set(150,300,250);scene.add(dl);
 const dl2=new THREE.DirectionalLight(0x9fd8ff,.6);dl2.position.set(-200,100,-250);scene.add(dl2);
-const body=new THREE.Group();scene.add(body);
+const body=new THREE.Group();scene.add(body);window.__anat={body,THREE};
 let FRONT=1; // ön yüz +z mi -z mi, iskelet yüklenince belirlenir
 function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
@@ -274,6 +274,7 @@ function capHoles(m){const g=m.geometry,P=g.attributes.position,N=g.attributes.n
 // ---------- Yükleme ----------
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
 const all=[]; // tüm mesh'ler
+window.__anat.all=all;
 const URLS={};LAYERS.forEach(l=>URLS[l.id]='m/'+l.id+'.glb');
 function sideOf(n,names){const b=n.slice(0,-1),c=n.at(-1);if((c==='r'||c==='l')&&names.has(b+(c==='r'?'l':'r')))return [b,c==='r'?'Sağ':'Sol'];return [n,'']}
 function loadLayer(l){
@@ -299,7 +300,115 @@ function loadLayer(l){
 const ORD={first:'1.',second:'2.',third:'3.',fourth:'4.',fifth:'5.',sixth:'6.',seventh:'7.',eighth:'8.',ninth:'9.',tenth:'10.',eleventh:'11.',twelfth:'12.'};
 function trOf(base){const k=base.toLowerCase();for(const [re,ad,ac] of TR){const m=k.match(re);if(m)return {ad:!ad?null:ad.replace('$1',m[1]?(ORD[m[1]]||m[1].toUpperCase()):''),ac}}return null}
 function pretty(b){return b.replace(/_/g,' ').replace(/\s+/g,' ').trim()}
-function label(o){const t=trOf(o.userData.base);return (t&&t.ad?t.ad:pretty(o.userData.base))+(o.userData.side?' ('+o.userData.side.toLowerCase()+')':'')}
+// ---------- Kaba ad + Latince + bölge (her yapı için) ----------
+const KBO=[ // iç organlar
+ [/segment_of_liver/,'Karaciğer segmenti','Segmentum hepatis'],[/liver/,'Karaciğer','Hepar'],[/gallbladder|bile_duct/,'Safra kesesi / yolu','Vesica / Ductus biliaris'],
+ [/pancrea/,'Pankreas','Pancreas'],[/parotid|submandibular|sublingual/,'Tükürük bezi','Glandula salivaria'],[/gingiva/,'Diş eti','Gingiva'],[/tongue/,'Dil','Lingua'],
+ [/stomach/,'Mide','Gaster'],[/oesophagus/,'Yemek borusu','Oesophagus'],[/duodenum|jejunum|ileum/,'İnce bağırsak','Intestinum tenue'],
+ [/appendix|taenia|colon|caecum|rectum/,'Kalın bağırsak','Intestinum crassum'],[/kidney|renal_pelvis/,'Böbrek','Ren'],[/ureter/,'Üreter (idrar borusu)','Ureter'],
+ [/urethra/,'Üretra','Urethra'],[/bladder/,'İdrar kesesi','Vesica urinaria'],[/suprarenal/,'Böbreküstü bezi','Glandula suprarenalis'],
+ [/parathyroid/,'Paratiroit bezi','Glandula parathyroidea'],[/thyroid/,'Tiroit bezi','Glandula thyroidea'],[/hypophysis/,'Hipofiz bezi','Hypophysis'],[/pineal/,'Epifiz bezi','Glandula pinealis'],
+ [/lobe_of.*lung/,'Akciğer lobu','Lobus pulmonis'],[/bronch/,'Bronş','Bronchus'],[/trachea/,'Soluk borusu','Trachea'],[/pharynx/,'Yutak','Pharynx'],
+ [/palate|uvula/,'Damak','Palatum'],[/epiglottis/,'Gırtlak kapağı','Epiglottis'],[/nasal/,'Burun boşluğu','Cavitas nasi'],
+ [/penis|glans/,'Penis','Penis'],[/testis/,'Testis','Testis'],[/epididym/,'Epididim','Epididymis'],[/deferens|ejaculatory|seminal/,'Meni yolu / keseciği','Ductus deferens'],[/prostate/,'Prostat','Prostata'],
+];
+const KBB=[ // kemikler (yalnız iskelet katmanında)
+ [/costal_cartilage/,'Kaburga kıkırdağı','Cartilago costalis'],[/rib$|^costa/,'Kaburga','Costa'],
+ [/sternum|xiphoid/,'Göğüs kemiği','Sternum'],[/^atlas/,'1. boyun omuru (atlas)','Atlas'],[/^axis/,'2. boyun omuru (axis)','Axis'],
+ [/vertebra|intervertebral/,'Omur','Vertebra'],[/sacrum/,'Sağrı kemiği','Os sacrum'],[/coccyx/,'Kuyruk sokumu','Os coccygis'],
+ [/clavicle/,'Köprücük kemiği','Clavicula'],[/scapula/,'Kürek kemiği','Scapula'],[/humerus/,'Pazu kemiği','Humerus'],
+ [/radius/,'Önkol kemiği (döner)','Radius'],[/ulna/,'Önkol kemiği (dirsek)','Ulna'],
+ [/scaphoid|lunate|triquetrum|pisiform|trapezium|trapezoid|capitate|hamate/,'El bilek kemiği','Os carpi'],
+ [/metacarpal/,'El tarağı kemiği','Os metacarpi'],[/metatarsal/,'Ayak tarağı kemiği','Os metatarsi'],
+ [/phalanx.*hand/,'El parmak kemiği','Phalanx manus'],[/phalanx.*foot/,'Ayak parmak kemiği','Phalanx pedis'],
+ [/hip_bone|ilium|ischium|pubis/,'Kalça kemiği','Os coxae'],[/femur/,'Uyluk kemiği','Femur'],[/patella/,'Diz kapağı','Patella'],
+ [/tibia/,'Kaval kemiği','Tibia'],[/fibula/,'Kamış kemiği','Fibula'],[/calcaneus/,'Topuk kemiği','Calcaneus'],
+ [/talus|navicular|cuboid|cuneiform/,'Ayak bilek kemiği','Os tarsi'],[/sesamoid/,'Susam kemiği','Os sesamoideum'],
+ [/incisor|canine|premolar|molar|tooth/,'Diş','Dens'],[/mandible/,'Alt çene kemiği','Mandibula'],[/maxilla/,'Üst çene kemiği','Maxilla'],
+ [/frontal_bone/,'Alın kemiği','Os frontale'],[/parietal_bone/,'Yan kafa kemiği','Os parietale'],[/occipital_bone/,'Art kafa kemiği','Os occipitale'],
+ [/temporal_bone/,'Şakak kemiği','Os temporale'],[/zygomatic_bone/,'Elmacık kemiği','Os zygomaticum'],[/nasal_bone/,'Burun kemiği','Os nasale'],
+ [/sphenoid|ethmoid|lacrimal|palatine|vome|concha_bone/,'Kafatası kemiği','Os cranii'],[/malleus|incus|stapes/,'Kulak kemikçiği','Ossicula auditus'],
+ [/hyoid_bone/,'Dil kemiği','Os hyoideum'],[/thyroid_cartilage|cricoid|arytenoid|corniculate|epiglott/,'Gırtlak kıkırdağı','Cartilago laryngis'],
+ [/nasal_septal|alar_cartilage/,'Burun kıkırdağı','Cartilago nasi'],
+];
+const KB=[ // [desen, Türkçe, Latince] — ilk eşleşen kazanır
+ [/sympathetic/,'Sempatik sinir zinciri','Truncus sympathicus'],[/symphysis/,'Kemik birleşimi (simfiz)','Symphysis'],[/labrum/,'Eklem dudağı','Labrum articulare'],[/linea_alba/,'Karın orta çizgisi','Linea alba'],
+ [/(superior|inferior|medial|lateral)_rectus|common_tendinous_ring|tarsus$/,'Göz kası / göz kapağı','Musculi bulbi'],[/levatores.*costarum/,'Kaburgalar arası kas','Musculi levatores costarum'],
+ [/popliteus/,'Diz arkası kası','Musculus popliteus'],[/subclavius/,'Göğüs kası (köprücük altı)','Musculus subclavius'],[/quadriceps/,'Ön uyluk kası (quadriceps)','Musculus quadriceps femoris'],
+ [/occipitalis|temporoparietalis/,'Kafa derisi kası','Musculus epicranius'],[/glossus/,'Dil kası','Musculi linguae'],[/thyroid_muscle|cricothyroid/,'Boyun kası','Musculi colli'],[/aryten|crico|vocalis/,'Gırtlak kası','Musculi laryngis'],[/lacrimal|nasolacrimal|conjunctiv|eyelid/,'Gözyaşı yolu / göz','Apparatus lacrimalis'],[/cauda_equina/,'At kuyruğu (omurilik sinirleri)','Cauda equina'],[/plantae/,'Ayak kası','Musculi pedis'],[/anal|pubo/,'Leğen tabanı kası','Musculi perinei'],
+ [/_trunk$|anastomosis/,'Atardamar gövdesi','Truncus arteriosus'],[/dura|arachnoid|pia_mater/,'Beyin-omurilik zarı','Meninges'],
+ [/gyri|pole|plane|commissure|colliculus|geniculate|mamillary|habenula|chiasm|peduncle|culmen|declive|flocculus|septal|stria|central_canal|reticular|interpeduncular/,'Beyin yapısı','Encephalon'],
+ // kalp-damar
+ [/aorta|aortic_arch/,'Aort (ana atardamar)','Aorta'],[/vena_cava/,'Ana toplardamar','Vena cava'],[/coronary/,'Koroner damar','Vasa coronaria'],
+ [/ventricle/,'Kalp karıncığı','Ventriculus cordis'],[/atrium|auricle_of/,'Kalp kulakçığı','Atrium cordis'],
+ [/valve|leaflet|cusp|chordae|papillary/,'Kalp kapakçığı','Valva cordis'],[/heart|septum|trabecul/,'Kalp','Cor'],
+ [/pulmonary_(trunk|arter)/,'Akciğer atardamarı','Arteria pulmonalis'],[/vein_of_.*lung|pulmonary_vein/,'Akciğer toplardamarı','Vena pulmonalis'],
+ [/sinus/,'Toplardamar sinüsü','Sinus venosus'],[/arter|arch$/,'Atardamar','Arteria'],[/vein|venous|vena/,'Toplardamar','Vena'],
+ [/lymph|thoracic_duct/,'Lenf damarı','Vas lymphaticum'],
+ // sinir sistemi
+ [/cerebell|vermis|folium/,'Beyincik','Cerebellum'],[/pons|medulla_oblongata|midbrain|mesenceph|brainstem|olive/,'Beyin sapı','Truncus encephali'],
+ [/spinal_cord|funiculus|corticospinal|spinothalamic|spinocerebellar/,'Omurilik','Medulla spinalis'],
+ [/thalam|hypothalam|caudate|putamen|pallidus|amygdal|hippocamp|ventricle_of_brain|corpus_callosum|fornix/,'Beyin (derin yapılar)','Cerebrum'],
+ [/gyrus|sulcus|lobe_of_brain|cortex|frontal_lobe|parietal_lobe|temporal_lobe|occipital_lobe|insula|cerebr/,'Beyin (beyin kabuğu)','Cerebrum'],
+ [/nucleus|tract|lemniscus|fasciculus/,'Beyin/omurilik sinir yolu','Tractus nervosus'],[/plexus/,'Sinir ağı','Plexus nervosus'],
+ [/ganglion/,'Sinir düğümü','Ganglion'],[/iris|retina|cornea|lens|sclera|eyeball|choroid|vitreous|ciliary_body/,'Göz','Oculus'],
+ [/cochlea|semicircular|vestibul|tympan/,'İç/orta kulak','Auris'],[/nerve|branch|ramus|nervus/,'Sinir','Nervus'],
+ // eklem-bağ
+ [/menisc/,'Menisküs','Meniscus'],[/intervertebral_disc|disc/,'Omurlar arası disk','Discus intervertebralis'],
+ [/capsule/,'Eklem kapsülü','Capsula articularis'],[/ligament|lig_/,'Bağ','Ligamentum'],[/bursa/,'Bursa (eklem kesesi)','Bursa synovialis'],
+ [/cartilage/,'Kıkırdak','Cartilago'],[/membrane/,'Zar','Membrana'],[/retinaculum|aponeurosis|fascia|tendon|sheath/,'Kiriş / fasya','Tendo / Fascia'],
+ // kaslar (kaba gruplar)
+ [/pectoralis/,'Göğüs kası','Musculus pectoralis'],[/latissimus/,'Geniş sırt kası','Musculus latissimus dorsi'],[/trapezius/,'Trapez kası','Musculus trapezius'],
+ [/rhomboid|levator_scapula/,'Kürek kası (sırt)','Musculus rhomboideus'],[/serratus/,'Testere kası','Musculus serratus'],
+ [/supraspinatus|infraspinatus|teres|subscapularis/,'Rotator manşet / omuz kası','Musculi rotatores humeri'],
+ [/rectus_abdominis|pyramidalis/,'Karın kası (düz)','Musculus rectus abdominis'],[/oblique|transversus_abdominis/,'Yan karın kası','Musculus obliquus abdominis'],
+ [/erector|spinalis|longissimus|iliocostalis|multifidus|rotatores|semispinalis|interspinal|intertransvers/,'Omurga dikleştirici (bel-sırt) kası','Musculus erector spinae'],
+ [/quadratus_lumborum|psoas|iliacus/,'Bel-kalça bükücü kas','Musculus iliopsoas'],[/gluteus/,'Kalça kası','Musculus gluteus'],
+ [/rectus_femoris|vastus|articularis_genus/,'Ön uyluk kası (quadriceps)','Musculus quadriceps femoris'],
+ [/biceps_femoris|semitendinosus|semimembranosus/,'Arka uyluk kası (hamstring)','Musculi ischiocrurales'],
+ [/adductor_(longus|magnus|brevis|minimus)|gracilis|pectineus/,'İç uyluk kası','Musculi adductores'],[/sartorius/,'Terzi kası','Musculus sartorius'],
+ [/tensor_fasciae|piriformis|gemellus|obturator|quadratus_femoris/,'Derin kalça kası','Musculi coxae profundi'],
+ [/gastrocnemius|soleus|plantaris_muscle/,'Baldır kası','Musculus triceps surae'],[/tibialis|peroneus|fibularis/,'Bacak kası','Musculi cruris'],
+ [/hallucis|digiti_minimi.*foot|foot|plantar|lumbrical.*foot|interosse.*foot|extensor_digitorum_brevis/,'Ayak kası','Musculi pedis'],
+ [/flexor_digitorum_longus|extensor_digitorum_longus/,'Bacak kası (parmak)','Musculi cruris'],
+ [/deltoid/,'Omuz kası (deltoid)','Musculus deltoideus'],[/biceps_brachii/,'Ön kol kası (biceps)','Musculus biceps brachii'],
+ [/triceps/,'Arka kol kası (triceps)','Musculus triceps brachii'],[/brachialis|coracobrachialis|anconeus/,'Kol kası','Musculi brachii'],
+ [/pollicis|digiti_minimi|lumbrical|interosse|palmar|thenar/,'El kası','Musculi manus'],
+ [/carpi|digitorum|brachioradialis|pronator|supinator|indicis/,'Önkol kası','Musculi antebrachii'],
+ [/intercostal|subcostal|levatores_costarum|transversus_thoracis/,'Kaburgalar arası kas','Musculi intercostales'],[/diaphragm/,'Diyafram','Diaphragma'],
+ [/sternocleidomastoid|scalen|longus_colli|longus_capitis|platysma|hyoid|digastric|stylo|omohyoid|splenius|capitis|cervicis/,'Boyun kası','Musculi colli'],
+ [/masseter|temporalis|pterygoid/,'Çiğneme kası','Musculi masticatorii'],
+ [/orbicularis|zygomaticus|levator_labii|depressor|risorius|mentalis|bucinator|nasalis|procerus|corrugator|frontalis|occipitofrontalis|auricular|levator_anguli|nasolabialis/,'Yüz (mimik) kası','Musculi faciei'],
+ [/tongue|lingual|genioglossus/,'Dil','Lingua'],[/rectus_(superior|inferior|medialis|lateralis)|oblique_of_eye|levator_palpebrae/,'Göz kası','Musculi bulbi'],
+ [/pharyn|constrictor|palat/,'Yutak kası','Musculi pharyngis'],[/sphincter|levator_ani|perine|coccygeus|bulbospong|ischiocavern/,'Leğen tabanı kası','Musculi perinei'],
+ [/muscle|musculus/,'Kas','Musculus'],
+];
+const FING={first:'başparmak',second:'2. parmak',third:'3. parmak',fourth:'4. parmak',fifth:'5. parmak'};
+const FINGH={first:'başparmak',second:'işaret parmağı',third:'orta parmak',fourth:'yüzük parmağı',fifth:'serçe parmak'};
+const SYS={iskelet:'İskelet',kas:'Kas',organ:'İç organ',damar:'Kalp-damar',sinir:'Sinir sistemi',eklem:'Eklem/bağ',deri:'Deri (yüzey bölgesi)',tutunma:'Kas tutunma yeri'};
+function coarse(base,layer){const k=base.toLowerCase();let ek='';
+ let b=k;if(layer==='tutunma'||/(muscle|us|is|or|tendon|nasi|i)[eo]\d*$/.test(k)){const m=k.match(/^(.*?)([eo])\d*\)?[eo]?\d*$/);if(m&&layer==='tutunma'){b=m[1];ek=m[2]==='o'?' – başlangıç yeri':' – yapışma yeri'}}
+ b=b.replace(/[()]/g,'');
+ for(const [re,tr,la] of (layer==='organ'?KBO.concat(KB):layer==='iskelet'?KBB.concat(KB):KB))if(re.test(b)){let ad=tr;
+  const f=b.match(/(first|second|third|fourth|fifth)_(finger|metacarpal|metatarsal)/);
+  if(f){const hand=/hand|metacarpal/.test(b);ad+=' – '+(hand?FINGH:FING)[f[1]]}
+  const ph=b.match(/^(proximal|middle|distal)_phalanx/);if(ph)ad+=', '+{proximal:'dip',middle:'orta',distal:'uç'}[ph[1]]+' boğum';
+  return {ad:ad+ek,la}}
+ if(layer==='deri')return {ad:'Deri bölgesi',la:'Regio corporis'};
+ return {ad:SYS[layer]||'Yapı',la:''}}
+function regionOf(o){const B=bodyBox(),H=B.max.y-B.min.y,cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2;
+ const c=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());const t=(c.y-B.min.y)/H,x=(c.x-cx)/H,z=((c.z-cz)/H)*FRONT,ax=Math.abs(x);
+ let side=o.userData.side||(ax>0.012?(x*FRONT>0?'Sol':'Sağ'):'');let r;
+ if(t>=0.885)r=z>0.015&&t<0.96?'Baş – yüz':'Baş – kafatası';
+ else if(t>=0.835)r='Boyun';
+ else if(ax>0.09&&t>0.40)r=t>0.65?'Üst kol':t>0.505?'Önkol':'El';
+ else if(t>=0.70)r=ax>0.045&&t>0.76?'Omuz':z<-0.02?'Sırt (üst)':'Göğüs';
+ else if(t>=0.58)r=z<-0.02?'Bel':'Karın';
+ else if(t>=0.48)r=z<-0.02?'Kalça / sağrı':'Leğen (pelvis)';
+ else if(t>=0.29)r='Uyluk';else if(t>=0.235)r='Diz';else if(t>=0.06)r='Bacak (diz altı)';else r='Ayak';
+ return {r,side:side||'Orta hat'}}
+
+function label(o){const t=trOf(o.userData.base);const ad=t&&t.ad?t.ad:coarse(o.userData.base,o.userData.layer).ad;return ad+(o.userData.side?' ('+o.userData.side.toLowerCase()+')':'')}
 function applyLayer(l){if(!l.g)return;l.g.visible=iso?l.id==='organ':l.on&&l.op>0.01;
  for(const m of l.mats){m.transparent=l.op<.99;m.opacity=l.op;m.depthWrite=l.op>=.99;m.needsUpdate=true}}
 
@@ -381,11 +490,15 @@ const hidden=[];let sel=null;
 function select(o){if(sel){sel.material=sel.userData.mat}sel=o;
  if(!o){$('#inf').style.display='none';return}
  o.userData.mat=o.material;o.material=hl;showInfo(o)}
-function showInfo(o){const u=o.userData,t=trOf(u.base);
+function showInfo(o){const u=o.userData,t=trOf(u.base),cs=coarse(u.base,u.layer),rg=regionOf(o);
  const k=u.base.toLowerCase();const h=HAREKET[k]||HAREKET[k+'_muscle']||HAREKET[k.replace(/_muscle$/,'')]||null;
- $('#inf').innerHTML=`<h2>${esc(RN[u.layer]||'')}</h2><h3>${esc(u.label)}</h3><div class="la">${esc(pretty(u.base))}${u.side?' · '+esc(u.side):''}</div>
- ${t?`<p>${esc(t.ac)}</p>`:`<p style="color:var(--mut)">Bu yapı için henüz Türkçe açıklama yok.</p>`}
- ${h?`<p style="margin-top:10px;color:var(--mut);font-size:13px">Temel işlev (model verisi):</p>${h.map(x=>`<span class="tag">${esc(HAR[x]||x)}</span>`).join('')}`:''}
+ const orgAd=u.layer==='organ'&&u.org&&u.org!=='diger'?(ORG.find(g=>g[0]===u.org)||[])[1]:'';
+ $('#inf').innerHTML=`<h2>${esc(SYS[u.layer]||'')}</h2><h3>${esc(u.layer==='deri'?'Deri – '+rg.r.toLowerCase():u.label)}</h3>
+ ${cs.la?`<div class="la"><i>${esc(cs.la)}</i></div>`:''}
+ <div style="margin:6px 0"><span class="tag">📍 ${esc(rg.r)}</span><span class="tag">${esc(rg.side)}</span>${orgAd?`<span class="tag">${esc(orgAd)}</span>`:''}</div>
+ ${t&&t.ac?`<p>${esc(t.ac)}</p>`:''}
+ ${h?`<p style="margin-top:10px;color:var(--mut);font-size:13px">Temel işlev:</p>${h.map(x=>`<span class="tag">${esc(HAR[x]||x)}</span>`).join('')}`:''}
+ <p style="color:var(--mut);font-size:12px;margin-top:8px">Model adı: ${esc(pretty(u.base))}</p>
  <div class="bt"><button id="b_f">Odakla</button><button id="b_h">Gizle</button><button id="b_x">Kapat</button></div>`;
  $('#inf').style.display='block';
  $('#b_f').onclick=()=>focus(o);$('#b_h').onclick=()=>{o.visible=false;hidden.push(o);select(null)};$('#b_x').onclick=()=>select(null)}
