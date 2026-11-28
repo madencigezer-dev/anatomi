@@ -30,7 +30,7 @@ button.on{background:var(--ac);color:#062420;border-color:var(--ac)}
 #res{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(520px,94vw);max-height:50vh;overflow:auto;padding:4px;display:none;z-index:5}
 #res div{padding:8px 10px;border-radius:6px;cursor:pointer}#res div:hover{background:#22312f}
 #res small{color:var(--mut);margin-left:6px}
-#lay{top:76px;left:12px;width:250px;padding:12px;max-height:calc(100% - 150px);overflow:auto}
+#lay{top:76px;left:12px;width:250px;padding:12px;max-height:calc(100% - 280px);overflow:auto}
 #lay h2,#inf h2,#anim h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
 .row{display:grid;grid-template-columns:22px 1fr 70px;align-items:center;gap:6px;margin:5px 0}
 .row label{cursor:pointer}.row i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
@@ -50,6 +50,12 @@ input[type=range]{width:100%;accent-color:var(--ac)}input[type=checkbox]{width:1
 #load b{display:block;width:220px;height:4px;background:#1c272a;border-radius:2px;margin:10px auto 0;overflow:hidden}#load b i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
 #cr{position:fixed;right:12px;bottom:10px;font-size:13px;color:var(--mut)}#cr a{color:var(--mut)}
 #tgl{display:none}
+.sub{margin:2px 0 8px 22px;padding-left:8px;border-left:1px solid var(--ln)}
+.sub .orow{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:6px;margin:3px 0;font-size:14px}
+.sub .orow label{cursor:pointer}.sub .orow button{min-height:30px;padding:3px 8px;font-size:13px}
+.xp{min-height:26px!important;padding:0 6px!important;font-size:12px!important;margin-left:4px}
+#iso{position:fixed;top:76px;left:50%;transform:translateX(-50%);padding:8px 12px;display:none;align-items:center;gap:10px;z-index:4}
+#iso b{font-weight:600}
 @media(max-width:700px){
  #top h1{display:none}#tgl{display:inline-block}
  #lay,#anim{display:none;left:8px;right:8px;width:auto}#lay.op{display:block;top:auto;bottom:150px;max-height:45vh}#anim.op{display:block}
@@ -84,6 +90,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}input[type=checkbox]{width:1
  <div class="row"><span></span><span class="st" id="rpmv">14 nefes/dk</span></div>
 </div>
 <div id="inf" class="pn"></div>
+<div id="iso" class="pn"><span>İnceleme: <b id="isoN"></b></span><button id="isoX">Çık</button></div>
 <div id="load">Model yükleniyor…<b><i id="bar"></i></b><div id="lt" style="margin-top:6px;font-size:13px"></div></div>
 <div id="cr">Modeller: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a> · CC BY-SA 4.0</div>
 
@@ -230,6 +237,40 @@ let FRONT=1; // ön yüz +z mi -z mi, iskelet yüklenince belirlenir
 function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
+// ---------- Delik kapama (kaynak modelde açık kalan yüzeyler) ----------
+const CAP=/^(stomach|duodenum|liver|gallbladder|urinary_bladder|oesophagus)$/i;
+function capHoles(m){const g=m.geometry,P=g.attributes.position,N=g.attributes.normal,I=g.index;if(!I||!N)return;
+ const n=P.count,a=I.array,D=new Set();
+ for(let t=0;t<a.length;t+=3)for(let e=0;e<3;e++)D.add(a[t+e]*n+a[t+(e+1)%3]);
+ const nx=new Map();for(const k of D){const u=Math.floor(k/n),v=k%n;if(!D.has(v*n+u))nx.set(u,v)}
+ if(!nx.size)return;
+ const pos=[],nor=[];for(let i=0;i<n;i++){pos.push(P.getX(i),P.getY(i),P.getZ(i));nor.push(N.getX(i),N.getY(i),N.getZ(i))}
+ const idx=Array.from(a),used=new Set();
+ for(const s0 of nx.keys()){if(used.has(s0))continue;const Lp=[];let u=s0,gd=0;
+  while(!used.has(u)&&nx.has(u)&&gd++<20000){used.add(u);Lp.push(u);u=nx.get(u)}
+  if(Lp.length<3)continue;const c=[0,0,0],q=[0,0,0],k=Lp.length;
+  for(const i of Lp)for(let j=0;j<3;j++)c[j]+=pos[i*3+j]/k;
+  for(let j=0;j<k;j++){const A=Lp[(j+1)%k]*3,B=Lp[j]*3;
+   q[0]+=(pos[A+1]-pos[B+1])*(pos[A+2]+pos[B+2]);q[1]+=(pos[A+2]-pos[B+2])*(pos[A]+pos[B]);q[2]+=(pos[A]-pos[B])*(pos[A+1]+pos[B+1])}
+  const ql=Math.hypot(...q)||1;const qn=q.map(x=>x/ql);
+  g.computeBoundingBox();const mc=g.boundingBox.getCenter(new THREE.Vector3());if((c[0]-mc.x)*qn[0]+(c[1]-mc.y)*qn[1]+(c[2]-mc.z)*qn[2]<0)for(let j=0;j<3;j++)qn[j]=-qn[j];
+  let R=0;for(const i of Lp)R+=Math.hypot(pos[i*3]-c[0],pos[i*3+1]-c[1],pos[i*3+2]-c[2])/k;const H=R*.35,RG=5;
+  const st=pos.length/3,acc=[];
+  for(let r=0;r<RG;r++){const sc=1-r/RG,h=H*(1-sc*sc);
+   for(const i of Lp){for(let j=0;j<3;j++)pos.push(c[j]+(pos[i*3+j]-c[j])*sc+qn[j]*h);
+    if(r===0)nor.push(nor[i*3],nor[i*3+1],nor[i*3+2]);else{nor.push(0,0,0);acc.push(pos.length/3-1)}}}
+  const ci=pos.length/3;for(let j=0;j<3;j++)pos.push(c[j]+qn[j]*H);nor.push(0,0,0);acc.push(ci);
+  const tri=(x,y,z)=>{const P3=i=>[pos[i*3],pos[i*3+1],pos[i*3+2]];const A=P3(x),B=P3(y),C=P3(z);
+   const u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],v=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];const f=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+   if(f[0]*qn[0]+f[1]*qn[1]+f[2]*qn[2]<0){idx.push(x,z,y);for(let j=0;j<3;j++)f[j]=-f[j]}else idx.push(x,y,z);
+   for(const w of [x,y,z])if(w>=st+k)for(let j=0;j<3;j++)nor[w*3+j]+=f[j]};
+  for(let r=0;r<RG;r++)for(let j=0;j<k;j++){const a0=st+r*k+j,a1=st+r*k+(j+1)%k;
+   if(r<RG-1){const b0=a0+k,b1=a1+k;tri(a1,a0,b0);tri(a1,b0,b1)}else tri(a1,a0,ci)}
+  for(const w of acc){const l=Math.hypot(nor[w*3],nor[w*3+1],nor[w*3+2])||1;for(let j=0;j<3;j++)nor[w*3+j]/=l}}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setIndex(idx);G.computeBoundingBox();G.computeBoundingSphere();
+ g.dispose();m.geometry=G}
+
 // ---------- Yükleme ----------
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
 const all=[]; // tüm mesh'ler
@@ -244,7 +285,9 @@ function loadLayer(l){
    g.scene.traverse(o=>{if(!o.isMesh)return;
     const raw=o.userData.name||o.name;const [b,side]=sideOf(raw,names);
     o.userData.base=b.replace(/^\(|\)$/g,'');o.userData.side=side;o.userData.layer=l.id;
-    o.userData.label=label(o);all.push(o);l.mats.add(o.material)});
+    o.userData.label=label(o);all.push(o);l.mats.add(o.material);
+    if(l.id==='organ'){o.material.side=THREE.DoubleSide;if(CAP.test(o.userData.base))capHoles(o)}});
+   if(l.id==='organ')buildOrgans();
    body.add(g.scene);applyLayer(l);
    if(l.id==='iskelet')orient();
    if(l.id==='damar')setupHeart();
@@ -257,7 +300,7 @@ const ORD={first:'1.',second:'2.',third:'3.',fourth:'4.',fifth:'5.',sixth:'6.',s
 function trOf(base){const k=base.toLowerCase();for(const [re,ad,ac] of TR){const m=k.match(re);if(m)return {ad:!ad?null:ad.replace('$1',m[1]?(ORD[m[1]]||m[1].toUpperCase()):''),ac}}return null}
 function pretty(b){return b.replace(/_/g,' ').replace(/\s+/g,' ').trim()}
 function label(o){const t=trOf(o.userData.base);return (t&&t.ad?t.ad:pretty(o.userData.base))+(o.userData.side?' ('+o.userData.side.toLowerCase()+')':'')}
-function applyLayer(l){if(!l.g)return;l.g.visible=l.on&&l.op>0.01;
+function applyLayer(l){if(!l.g)return;l.g.visible=iso?l.id==='organ':l.on&&l.op>0.01;
  for(const m of l.mats){m.transparent=l.op<.99;m.opacity=l.op;m.depthWrite=l.op>=.99;m.needsUpdate=true}}
 
 // ---------- Ölçek ----------
@@ -267,11 +310,55 @@ function scaleBody(){const boy=+$('#boy').value||188,kg=+$('#kilo').value||82;
 $('#boy').oninput=$('#kilo').oninput=()=>{scaleBody()};scaleBody();
 
 // ---------- Katman paneli ----------
-$('#layers').innerHTML=LAYERS.map(l=>`<div class="row"><input type="checkbox" id="c_${l.id}" ${l.on?'checked':''}><label for="c_${l.id}"><i style="background:${l.renk}"></i>${l.ad}</label><input type="range" id="o_${l.id}" min="0" max="1" step="0.05" value="${l.op}" aria-label="${l.ad} saydamlık"></div>`).join('');
+$('#layers').innerHTML=LAYERS.map(l=>`<div class="row"><input type="checkbox" id="c_${l.id}" ${l.on?'checked':''}><label for="c_${l.id}"><i style="background:${l.renk}"></i>${l.ad}${l.id==='organ'?'<button class="xp" id="xp_organ" aria-expanded="false" title="Organları göster">▸</button>':''}</label><input type="range" id="o_${l.id}" min="0" max="1" step="0.05" value="${l.op}" aria-label="${l.ad} saydamlık"></div>${l.id==='organ'?'<div class="sub" id="sub_organ" hidden></div>':''}`).join('');
+$('#xp_organ').onclick=e=>{e.preventDefault();const s=$('#sub_organ'),o=s.hidden;s.hidden=!o;e.target.textContent=o?'▾':'▸';e.target.setAttribute('aria-expanded',o)};
 LAYERS.forEach(l=>{
  $('#c_'+l.id).onchange=e=>{l.on=e.target.checked;if(l.on&&!l.g){$('#lt').textContent=l.ad+' yükleniyor…';loadLayer(l).then(()=>$('#lt').textContent='')}applyLayer(l)};
  $('#o_'+l.id).oninput=e=>{l.op=+e.target.value;applyLayer(l)};
 });
+// ---------- İç organ alt sekmeleri ----------
+const ORG=[
+ ['akciger','Akciğerler',/lobe_of_(left|right)_lung/i,'Sağ akciğer 3, sol akciğer 2 lobludur; oksijen alveollerde kana geçer.'],
+ ['bronş','Soluk borusu ve bronşlar',/trachea|bronch/i,'Havayı gırtlaktan akciğer segmentlerine kadar taşıyan, kıkırdak halkalı boru sistemi.'],
+ ['karaciger','Karaciğer',/liver/i,'En büyük iç organ (yaklaşık 1,5 kg); 8 segmentten oluşur, safra üretir, besinleri işler, zehirleri temizler.'],
+ ['safra','Safra kesesi ve yolları',/gallbladder|bile_duct/i,'Safrayı depolar ve yoğunlaştırır; yağlı yemekte onikiparmak bağırsağına boşaltır.'],
+ ['pankreas','Pankreas',/pancrea/i,'Sindirim enzimleri ile insülin ve glukagon üretir.'],
+ ['mide','Mide',/^stomach$/i,'Besini asit ve enzimlerle sindirir; dolu iken 1–1,5 litre alır.'],
+ ['yemek','Yemek borusu',/oesophagus|esophagus/i,'Yutağı mideye bağlayan yaklaşık 25 cm kas borusu.'],
+ ['ince','İnce bağırsak',/duodenum|jejunum|ileum/i,'Onikiparmak, jejunum ve ileumdan oluşur; besin emiliminin çoğu burada olur.'],
+ ['kalin','Kalın bağırsak',/colon|caecum|cecum|appendix|taenia|rectum/i,'Su ve tuz emer, dışkıyı oluşturur; apandis de burada.'],
+ ['bobrek','Böbrekler',/kidney|renal_pelvis/i,'Kanı süzer, idrar üretir, tansiyon ve su-tuz dengesini ayarlar.'],
+ ['idrar','İdrar yolları ve kesesi',/ureter|urinary_bladder|urethra/i,'Üreterler idrarı böbrekten keseye taşır; kese depolar, üretra dışarı atar.'],
+ ['bobrekustu','Böbreküstü bezleri',/suprarenal|adrenal/i,'Adrenalin, kortizol ve aldosteron üreten bezler.'],
+ ['tiroid','Tiroit ve paratiroit',/thyroid/i,'Tiroit metabolizma hızını, paratiroitler kandaki kalsiyumu ayarlar.'],
+ ['hipofiz','Hipofiz ve epifiz',/hypophysis|pituitary|pineal/i,'Hipofiz diğer bezleri yönetir; epifiz uyku ritmini (melatonin) ayarlar.'],
+ ['tukuruk','Tükürük bezleri',/parotid|submandibular|sublingual/i,'Kulak altı, çene altı ve dil altı bezleri; günde 1–1,5 litre tükürük.'],
+ ['agiz','Ağız, dil ve yutak',/tongue|gingiva|palate|uvula|pharynx|epiglottis|nasal/i,'Çiğneme, yutma ve konuşmada görevli yapılar; epiglot yutarken soluk yolunu kapatır.'],
+ ['ureme','Üreme organları',/penis|testis|epididym|deferens|ejaculatory|seminal|prostate/i,'Testisler, prostat, meni kesecikleri ve ilgili kanallar.'],
+];
+const OG={};let iso=null;
+function orgOf(o){for(const g of ORG)if(g[2].test(o.userData.base))return g[0];return 'diger'}
+function buildOrgans(){const ms=all.filter(o=>o.userData.layer==='organ');
+ ms.forEach(o=>{const k=orgOf(o);o.userData.org=k;(OG[k]=OG[k]||{on:true,list:[]}).list.push(o)});
+ const rows=ORG.filter(g=>OG[g[0]]).map(g=>[g[0],g[1]]);if(OG.diger)rows.push(['diger','Diğer']);
+ $('#sub_organ').innerHTML=rows.map(([k,ad])=>`<div class="orow"><input type="checkbox" id="og_${k}" checked><label for="og_${k}">${esc(ad)}</label><button data-iso="${k}">İncele</button></div>`).join('');
+ rows.forEach(([k])=>{$('#og_'+k).onchange=e=>{OG[k].on=e.target.checked;orgVis()}});
+ document.querySelectorAll('[data-iso]').forEach(b=>b.onclick=()=>isolate(b.dataset.iso))}
+function orgVis(){for(const k in OG)for(const o of OG[k].list)o.visible=(iso?iso===k:OG[k].on)&&!hidden.includes(o)}
+function isolate(k){iso=k;const g=ORG.find(x=>x[0]===k);
+ LAYERS.forEach(l=>{if(l.g)l.g.visible=l.id==='organ'});const lo=L.organ;if(!lo.on){lo.on=true;$('#c_organ').checked=true}
+ for(const m of lo.mats){m.transparent=false;m.opacity=1;m.depthWrite=true;m.needsUpdate=true}
+ orgVis();select(null);
+ const b=new THREE.Box3();OG[k].list.forEach(o=>{if(o.visible)b.expandByObject(o)});
+ const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
+ flyTo(c,new THREE.Vector3(.35,.15,FRONT),Math.max(s*1.8,20));
+ $('#isoN').textContent=g?g[1]:'Diğer';$('#iso').style.display='flex';
+ $('#inf').innerHTML=`<h2>İç organ</h2><h3>${esc(g?g[1]:'Diğer')}</h3><p>${esc(g?g[3]:'')}</p><p style="color:var(--mut);font-size:13px">Parçalara tıklayarak tek tek bilgi alabilirsin. Fareyle çevir, tekerlekle yaklaş.</p><div class="bt"><button id="b_x2">Kapat</button></div>`;
+ $('#inf').style.display='block';$('#b_x2').onclick=()=>$('#inf').style.display='none'}
+function unisolate(){iso=null;$('#iso').style.display='none';LAYERS.forEach(applyLayer);orgVis();select(null);view('tum')}
+$('#isoX').onclick=unisolate;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&iso)unisolate()});
+
 $('#tgl').onclick=()=>{$('#lay').classList.toggle('op');$('#anim').classList.toggle('op')};
 
 // ---------- Kamera ----------
@@ -301,7 +388,7 @@ function showInfo(o){const u=o.userData,t=trOf(u.base);
  $('#b_f').onclick=()=>focus(o);$('#b_h').onclick=()=>{o.visible=false;hidden.push(o);select(null)};$('#b_x').onclick=()=>select(null)}
 function focus(o){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
  const dir=cam.position.clone().sub(ctl.target);flyTo(c,dir,Math.max(s*2.2,25))}
-$('#reset').onclick=()=>{hidden.forEach(o=>o.visible=true);hidden.length=0};
+$('#reset').onclick=()=>{hidden.forEach(o=>o.visible=true);hidden.length=0;orgVis()};
 const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
 cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
