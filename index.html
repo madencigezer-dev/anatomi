@@ -57,7 +57,24 @@ input[type=range]{width:100%;accent-color:var(--ac)}input[type=checkbox]{width:1
 .xp{min-height:26px!important;padding:0 6px!important;font-size:12px!important;margin-left:4px}
 #iso{position:fixed;top:76px;left:50%;transform:translateX(-50%);padding:8px 12px;display:none;align-items:center;gap:10px;z-index:4}
 #iso b{font-weight:600}
+#egz{top:76px;left:12px;width:280px;padding:12px;display:none;max-height:calc(100% - 100px);overflow:auto}
+#egz h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+#egz .ch{display:flex;flex-wrap:wrap;gap:6px}#egz .ch button{min-height:34px;padding:5px 10px}
+#egz h3{margin:12px 0 2px;font-size:19px}#egz h3 small{font-size:13px;color:var(--mut);font-weight:400;margin-left:6px}
+#egz p{margin:6px 0;font-size:14px}#egz .rl{margin:10px 0 4px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+#egz .rl i,.ek i{display:inline-block;width:11px;height:11px;border-radius:3px}
+#egz .km{display:flex;flex-wrap:wrap;gap:4px}#egz .km button{min-height:28px;padding:2px 8px;font-size:13px;background:#162123}
+#egz ul{margin:6px 0;padding-left:18px;font-size:14px;color:var(--ink)}#egz .bt{display:flex;gap:6px;margin-top:10px}
+#mk{right:12px;bottom:34px;width:340px;height:390px;padding:6px;display:none;flex-direction:column;gap:6px}
+#mkc{flex:1;width:100%;min-height:0;border-radius:8px;touch-action:none;display:block}
+#mkF{font-size:13px;color:var(--ink);padding:0 4px;min-height:19px}
+.mkb{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);padding:0 4px}.mkb button{min-height:32px;padding:3px 10px}.mkb input{flex:1}
+.egzmod #inf{max-height:calc(100% - 520px);min-height:120px}
+.ek{cursor:pointer}
 @media(max-width:700px){
+ #egz{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:38vh}
+ #mk{top:auto;bottom:calc(38vh + 16px);right:8px;width:52vw;height:62vw}
+ .egzmod #inf{max-height:30vh}
  #top h1{display:none}#tgl{display:inline-block}
  #lay,#anim{display:none;left:8px;right:8px;width:auto}#lay.op{display:block;top:auto;bottom:150px;max-height:45vh}#anim.op{display:block}
  #inf{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:45vh}#cr{display:none}
@@ -72,7 +89,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}input[type=checkbox]{width:1
  <h1>3B Anatomi</h1>
  <button id="tgl">Katmanlar</button>
  <input id="q" placeholder="Ara: biceps, karaciğer, femur…" autocomplete="off">
- <button data-v="on">Ön</button><button data-v="arka">Arka</button><button data-v="sol">Sol</button><button data-v="sag">Sağ</button><button data-v="ust">Üst</button><button data-v="tum">Tümü</button>
+ <button id="egzB">Egzersiz</button><button data-v="on">Ön</button><button data-v="arka">Arka</button><button data-v="sol">Sol</button><button data-v="sag">Sağ</button><button data-v="ust">Üst</button><button data-v="tum">Tümü</button>
 </div>
 <div id="res" class="pn"></div>
 <div id="lay" class="pn">
@@ -90,6 +107,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}input[type=checkbox]{width:1
  <div class="row"><input type="checkbox" id="nefes" checked><label for="nefes">Nefes</label><input type="range" id="rpm" min="6" max="40" value="14"></div>
  <div class="row"><span></span><span class="st" id="rpmv">14 nefes/dk</span></div>
 </div>
+<div id="egz" class="pn"></div>
+<div id="mk" class="pn"><canvas id="mkc" aria-label="Hareketi gösteren manken"></canvas><div id="mkF"></div><div class="mkb"><button id="mkP" aria-label="Durdur">❚❚</button><span>Hız</span><input type="range" id="mkH" min="0.3" max="1.6" step="0.1" value="1" aria-label="Hareket hızı"></div></div>
 <div id="inf" class="pn"></div>
 <div id="iso" class="pn"><span>İnceleme: <b id="isoN"></b></span><button id="isoX">Çık</button></div>
 <div id="load">Model yükleniyor…<b><i id="bar"></i></b><div id="lt" style="margin-top:6px;font-size:13px"></div></div>
@@ -102,6 +121,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {acceleratedRaycast,computeBoundsTree} from 'three/addons/bvh.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EGZ,ROL,KAS_EGZ,AD,Manken} from './egz.js';
 THREE.Mesh.prototype.raycast=acceleratedRaycast;THREE.BufferGeometry.prototype.computeBoundsTree=computeBoundsTree;
 {
 const $=s=>document.querySelector(s);
@@ -527,9 +547,11 @@ function showInfo(o){const u=o.userData,t=trOf(u.base),cs=coarse(u.base,u.layer)
  <div style="margin:6px 0"><span class="tag">📍 ${esc(rg.r)}</span><span class="tag">${esc(rg.side)}</span>${orgAd?`<span class="tag">${esc(orgAd)}</span>`:''}</div>
  ${t&&t.ac?`<p>${esc(t.ac)}</p>`:''}
  ${h?`<p style="margin-top:10px;color:var(--mut);font-size:13px">Temel işlev:</p>${h.map(x=>`<span class="tag">${esc(HAR[x]||x)}</span>`).join('')}`:''}
+ ${KAS_EGZ[k]?`<p style="margin-top:10px;color:var(--mut);font-size:13px">Bu kası çalıştıran hareketler:</p>${KAS_EGZ[k].map(x=>`<span class="tag ek" data-egz="${x.e.id}"><i style="background:${ROL[x.r].renk}"></i> ${esc(x.e.ad)} · ${esc(ROL[x.r].ad.toLowerCase())}</span>`).join('')}`:''}
  <p style="color:var(--mut);font-size:12px;margin-top:8px">Model adı: ${esc(pretty(u.base))}</p>
  <div class="bt"><button id="b_s">Sadece bunu</button><button id="b_f">Odakla</button><button id="b_h">Gizle</button><button id="b_x">Kapat</button></div>`;
  $('#inf').style.display='block';
+ $('#inf').querySelectorAll('[data-egz]').forEach(t=>t.onclick=()=>{const e=EGZ.find(x=>x.id===t.dataset.egz);if(!egzOn)egzAc();egzSec(e)});
  $('#b_s').onclick=()=>{const lab=u.layer==='deri'?'Deri – '+rg.r.toLowerCase():u.label;isoShow([o],lab,SYS[u.layer]||'',t&&t.ac?t.ac:'')};$('#b_f').onclick=()=>focus(o);$('#b_h').onclick=()=>{o.visible=false;hidden.push(o);select(null)};$('#b_x').onclick=()=>select(null)}
 function focus(o){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
  const dir=cam.position.clone().sub(ctl.target);flyTo(c,dir,Math.max(s*2.2,25))}
@@ -539,7 +561,7 @@ cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);
  const objs=LAYERS.filter(l=>l.g&&l.g.visible&&l.op>=.6).map(l=>l.g);
- const hit=ray.intersectObjects(objs,true).find(h=>h.object.visible);select(hit?hit.object:null,hit?hit.point:null)});
+ const hit=ray.intersectObjects(objs,true).find(h=>h.object.visible&&h.object.material!==dimM);select(hit?hit.object:null,hit?hit.point:null)});
 
 // ---------- Arama ----------
 const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i');
@@ -551,6 +573,47 @@ $('#q').oninput=()=>{const q=norm($('#q').value.trim());const r=$('#res');
  r.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{const o=all[+d.dataset.i];const l=L[o.userData.layer];
   if(!l.on){l.on=true;$('#c_'+l.id).checked=true;applyLayer(l)}o.visible=true;select(o);focus(o);r.style.display='none'})};
 $('#q').onkeydown=e=>{if(e.key==='Escape'){$('#res').style.display='none'}};
+
+// ---------- Egzersiz ----------
+const mk=new Manken($('#mkc'));window.__anat.mk=mk;
+const RM={};for(const k in ROL)RM[k]=new THREE.MeshStandardMaterial({color:ROL[k].renk,roughness:.5,emissive:ROL[k].renk,emissiveIntensity:.15,transparent:true,opacity:{a:1,y:.6,d:.45}[k],depthWrite:k==='a'});
+const dimM=new THREE.MeshStandardMaterial({color:0x5a6a6d,transparent:true,opacity:.1,depthWrite:false});
+let egzOn=false,egzE=null,egzKayit=null,egzFz=-1;
+function kasRol(o,e){const k=o.userData.base.toLowerCase();for(const r of ['a','y','d'])if(e[r].includes(k))return r;return null}
+function boya(e){if(sel)select(null);for(const o of all){if(o.userData.layer!=='kas')continue;if(!o.userData.m0)o.userData.m0=o.material;const r=e?kasRol(o,e):null;o.material=e?(RM[r]||dimM):o.userData.m0;o.renderOrder=r==='a'?2:0}}
+function kasBul(b){const ks=all.filter(o=>o.userData.layer==='kas'&&o.userData.base.toLowerCase()===b);return ks.find(o=>o.userData.side!=='Sağ')||ks[0]}
+function kasAd(o){return o.userData.label.replace(/\s\((sağ|sol)\)$/,'')}
+function egzAc(){egzOn=true;document.body.classList.add('egzmod');$('#egzB').classList.add('on');
+ egzKayit=LAYERS.map(l=>({l,on:l.on,op:l.op}));
+ const ac={kas:1,iskelet:1};
+ LAYERS.forEach(l=>{l.on=!!ac[l.id];if(ac[l.id])l.op=1;const c=$('#c_'+l.id),r=$('#o_'+l.id);if(c)c.checked=l.on;if(r)r.value=l.op;
+  if(l.on&&!l.g)loadLayer(l).then(()=>{applyLayer(l);if(egzE&&l.id==='kas')boya(egzE)});applyLayer(l)});
+ $('#lay').style.display=$('#anim').style.display='none';$('#lay').classList.remove('op');$('#anim').classList.remove('op');
+ $('#egz').style.display='block';egzCiz()}
+function egzKapa(){egzOn=false;document.body.classList.remove('egzmod');$('#egzB').classList.remove('on');boya(null);mk.sec(null);egzE=null;
+ egzKayit.forEach(({l,on,op})=>{l.on=on;l.op=op;const c=$('#c_'+l.id),r=$('#o_'+l.id);if(c)c.checked=on;if(r)r.value=op;applyLayer(l)});orgVis();
+ $('#lay').style.display=$('#anim').style.display='';$('#egz').style.display='none';$('#mk').style.display='none';view('tum')}
+function egzSec(e){egzE=e;boya(e);$('#mk').style.display='flex';mk.sec(e);egzFz=-1;egzCiz();view(e.id==='barfiks'?'arka':'tum')}
+function egzCiz(){const e=egzE;
+ let h=`<h2>Egzersiz · hangi kas çalışır?</h2><div class="ch">${EGZ.map(x=>`<button data-e="${x.id}" class="${e===x?'on':''}">${esc(x.ad)}</button>`).join('')}</div>`;
+ if(!e)h+=`<p style="color:var(--mut)">Bir hareket seç: çalışan kaslar modelde renklenir, yanında manken hareketi gösterir.</p>`;
+ else{h+=`<h3>${esc(e.ad)}<small>${esc(e.alt)}</small></h3><p>${esc(e.anlat)}</p>`;
+  for(const r of ['a','y','d']){const seen=new Set(),bs=[];
+   for(const b of e[r]){const o=kasBul(b);if(!o)continue;const ad=AD[b]||kasAd(o);if(seen.has(ad))continue;seen.add(ad);bs.push(`<button data-k="${all.indexOf(o)}">${esc(ad)}</button>`)}
+   if(bs.length)h+=`<div class="rl"><i style="background:${ROL[r].renk}"></i>${ROL[r].ad}</div><div class="km">${bs.join('')}</div>`}
+  h+=`<div class="rl">Dikkat</div><ul>${e.ipucu.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}
+ h+=`<div class="bt"><button id="egzX">Egzersiz modundan çık</button></div>`;
+ $('#egz').innerHTML=h;
+ $('#egz').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>egzSec(EGZ.find(x=>x.id===b.dataset.e)));
+ $('#egz').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const o=all[+b.dataset.k];select(o);focus(o)});
+ $('#egzX').onclick=egzKapa}
+function egzTick(dt){mk.tick(dt);if(!egzE)return;
+ for(const k in RM)RM[k].emissiveIntensity=.08+mk.load*(k==='a'?.6:k==='y'?.35:.15);
+ const fz=egzE.id==='plank'?0:(['barfiks','mekik'].includes(egzE.id)?(mk.kons?0:1):(mk.kons?1:0));
+ if(fz!==egzFz){egzFz=fz;$('#mkF').textContent=egzE.faz[fz]}}
+$('#egzB').onclick=()=>egzOn?egzKapa():egzAc();
+$('#mkP').onclick=()=>{mk.oyna=!mk.oyna;$('#mkP').textContent=mk.oyna?'❚❚':'▶';$('#mkP').setAttribute('aria-label',mk.oyna?'Durdur':'Oynat')};
+$('#mkH').oninput=e=>mk.hiz=+e.target.value;
 
 // ---------- Kalp ve nefes ----------
 let heart=null,lungs=null,dia=null;
@@ -570,6 +633,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  if(heart){if($('#kalp').checked){hp=(hp+dt*$('#bpm').value/60)%1;const s=1+.06*Math.exp(-((hp-.12)**2)/.004)+.03*Math.exp(-((hp-.32)**2)/.006);heart.scale.setScalar(s)}else heart.scale.setScalar(1)}
  const br=$('#nefes').checked;if(br)bp=(bp+dt*$('#rpm').value/60)%1;const b=br?(1-Math.cos(bp*2*Math.PI))/2:0;
  if(lungs)lungs.scale.set(1+.035*b,1+.02*b,1+.05*b);if(dia)dia.o.position.y=dia.y-2.2*b;
+ if(egzOn)egzTick(dt);
  ctl.update();ren.render(scene,cam)}
 animate();
 
