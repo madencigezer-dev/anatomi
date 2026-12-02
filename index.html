@@ -497,7 +497,7 @@ const ORG=[
 ];
 const OG={};let iso=null,isoIds=new Set();
 function orgOf(o){for(const g of ORG)if(g[2].test(o.userData.base))return g[0];return 'diger'}
-function buildOrgans(){const ms=all.filter(o=>o.userData.layer==='organ');OG.diyafram=OG.diyafram||{on:true,list:[]};loadLayer(L.kas).then(()=>{OG.diyafram.list=all.filter(o=>o.userData.layer==='kas'&&/^diaphragm$/i.test(o.userData.base))});
+function buildOrgans(){const ms=all.filter(o=>o.userData.layer==='organ');OG.diyafram=OG.diyafram||{on:true,list:[]};loadLayer(L.kas).then(()=>{OG.diyafram.list=all.filter(o=>o.userData.layer!=='tutunma'&&/^diaphragm$/i.test(o.userData.base))});
  ms.forEach(o=>{const k=orgOf(o);o.userData.org=k;(OG[k]=OG[k]||{on:true,list:[]}).list.push(o)});
  const rows=ORG.filter(g=>OG[g[0]]).map(g=>[g[0],g[1]]);if(OG.diger)rows.push(['diger','Diğer']);
  $('#sub_organ').innerHTML=rows.map(([k,ad])=>`<div class="orow"><input type="checkbox" id="og_${k}" checked><label for="og_${k}">${esc(ad)}</label><button data-iso="${k}">İncele</button></div>`).join('');
@@ -542,7 +542,7 @@ function select(o,pt){if(sel){sel.material=sel.userData.mat}sel=o;if(o)o.userDat
 function showInfo(o){const u=o.userData,t=trOf(u.base),cs=coarse(u.base,u.layer),rg=regionOf(o,u.pt);
  const k=u.base.toLowerCase();const h=HAREKET[k]||HAREKET[k+'_muscle']||HAREKET[k.replace(/_muscle$/,'')]||null;
  const orgAd=u.layer==='organ'&&u.org&&u.org!=='diger'?(ORG.find(g=>g[0]===u.org)||[])[1]:'';
- $('#inf').innerHTML=`<h2>${esc(SYS[u.layer]||'')}</h2><h3>${esc(u.layer==='deri'?'Deri – '+rg.r.toLowerCase():u.label)}</h3>
+ $('#inf').innerHTML=`<h2>${esc(u.sys||SYS[u.layer]||'')}</h2><h3>${esc(u.layer==='deri'?'Deri – '+rg.r.toLowerCase():u.label)}</h3>
  ${cs.la?`<div class="la"><i>${esc(cs.la)}</i></div>`:''}
  <div style="margin:6px 0"><span class="tag">📍 ${esc(rg.r)}</span><span class="tag">${esc(rg.side)}</span>${orgAd?`<span class="tag">${esc(orgAd)}</span>`:''}</div>
  ${t&&t.ac?`<p>${esc(t.ac)}</p>`:''}
@@ -623,7 +623,9 @@ function setupHeart(){body.updateMatrixWorld(true);const re=/ventricle|atrium|pa
  heart=pivotFor(all.filter(o=>o.userData.layer==='damar'&&re.test(o.userData.base)),L.damar.g)}
 function setupBreath(){body.updateMatrixWorld(true);
  if(!lungs&&L.organ.g)lungs=pivotFor(all.filter(o=>o.userData.layer==='organ'&&/lung|bronch/i.test(o.userData.base)),L.organ.g);
- if(!dia&&L.kas.g){const d=all.find(o=>o.userData.layer==='kas'&&/^diaphragm$/i.test(o.userData.base));if(d)dia={o:d,y:d.position.y}}}
+ if(!dia&&L.kas.g&&L.organ.g){const d=all.find(o=>o.userData.layer==='kas'&&/^diaphragm$/i.test(o.userData.base));
+  if(d){L.organ.g.attach(d);d.userData.layer='organ';d.userData.sys='Kas (solunum)';d.material=d.material.clone();L.organ.mats.add(d.material);
+   if(OG.diyafram){OG.diyafram.list=[d];d.visible=OG.diyafram.on&&!hidden.includes(d)}applyLayer(L.organ);dia={o:d,y:d.position.y}}}}
 $('#bpm').oninput=e=>$('#bpmv').textContent=e.target.value+' atım/dk';
 $('#rpm').oninput=e=>$('#rpmv').textContent=e.target.value+' nefes/dk';
 const clock=new THREE.Clock();let hp=0,bp=0;
